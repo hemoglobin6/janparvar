@@ -32,42 +32,62 @@
   function renderReaderWorksNavigation({poet,categories,items,currentId,hrefForItem}) {
     const list=Array.isArray(items)?items:[];
     const nodes=Array.isArray(categories)?categories:[];
+    const PAGE_SIZE=200;
     const itemId=item=>String(item.id??item.key??"");
     const categoryId=item=>String(item.categoryId??item.scopeId??"");
     const itemTitle=item=>text(item.title||item.fullTitle)||("اثر "+formatCount(item.ordinal||item.order||""));
     const itemMeta=item=>[item.metre||"",item.rhyme||""].filter(Boolean).join(" · ");
-    const descendants=node=>[String(node.id),...(node.children||[]).flatMap(descendants)];
     const current=String(currentId??"");
-    const renderNode=node=>{
-      const ids=new Set(descendants(node));
-      const records=list.filter(item=>ids.has(categoryId(item)));
+    const byCategory=new Map();
+    const itemById=new Map();
+    for(const item of list){
+      const key=categoryId(item);
+      if(!byCategory.has(key))byCategory.set(key,[]);
+      byCategory.get(key).push(item);
+      itemById.set(itemId(item),item);
+    }
+    const compare=(a,b)=>Number(a.order??a.ordinal??0)-Number(b.order??b.ordinal??0)||Number(a.id??0)-Number(b.id??0);
+    for(const rows of byCategory.values())rows.sort(compare);
+    const currentItem=itemById.get(current);
+    const subtreeCache=new Map();
+    function subtree(node){
+      const key=String(node.id);
+      if(subtreeCache.has(key))return subtreeCache.get(key);
+      const ids=[key];
+      let total=(byCategory.get(key)||[]).length;
+      for(const child of node.children||[]){
+        const part=subtree(child);
+        ids.push(...part.ids);
+        total+=part.total;
+      }
+      const result={ids,total,idSet:new Set(ids)};
+      subtreeCache.set(key,result);
+      return result;
+    }
+    function renderNode(node){
+      const key=String(node.id);
+      const branch=subtree(node);
+      const direct=byCategory.get(key)||[];
+      const currentBranch=Boolean(currentItem&&branch.idSet.has(categoryId(currentItem)));
       const children=(node.children||[]).map(renderNode).join("");
-      const direct=list.filter(item=>categoryId(item)===String(node.id))
-        .sort((a,b)=>Number(a.order??a.ordinal??0)-Number(b.order??b.ordinal??0));
-      const currentItem=list.find(item=>itemId(item)===current);
-      const currentBranch=Boolean(currentItem&&ids.has(categoryId(currentItem)));
-      const links=direct.map(item=>{
-        const id=itemId(item),href=typeof hrefForItem==="function"?hrefForItem(item):"#/browse";
-        const active=id===current;
-        return '<a class="reader-works-item'+(active?' is-active':'')+
-          '" data-reader-nav-item data-search="'+escapeHTML(itemTitle(item)+" "+itemMeta(item))+
-          '" href="'+escapeHTML(href)+'"'+(active?' aria-current="page"':'')+'>'+
-          '<span>'+escapeHTML(itemTitle(item))+'</span>'+
-          (itemMeta(item)?'<small>'+escapeHTML(itemMeta(item))+'</small>':'')+'</a>';
-      }).join("");
+      const itemHost=direct.length
+        ? '<div class="reader-works-items" data-reader-nav-items-for="'+escapeHTML(key)+'" data-total-count="'+direct.length+'"></div>'
+        : "";
       return '<details class="reader-works-group"'+(currentBranch?' open':'')+
-        ' data-reader-nav-group data-search="'+escapeHTML(text(node.title)||"بخش بدون عنوان")+'">'+
-        '<summary><span>'+escapeHTML(text(node.title)||"بخش بدون عنوان")+'</span><small>'+formatCount(records.length)+'</small></summary>'+
-        (children||links?'<div class="reader-works-children">'+children+links+'</div>':'')+'</details>';
-    };
+        ' data-reader-nav-group data-reader-category-id="'+escapeHTML(key)+'" data-search="'+escapeHTML(text(node.title)||"بخش بدون عنوان")+'">'+
+        '<summary><span>'+escapeHTML(text(node.title)||"بخش بدون عنوان")+'</span><small>'+formatCount(branch.total)+'</small></summary>'+
+        (children||itemHost?'<div class="reader-works-children">'+children+itemHost+'</div>':'')+'</details>';
+    }
     const mobileNodes=nodes.length===1&&Array.isArray(nodes[0].children)&&nodes[0].children.length?nodes[0].children:nodes;
     const mobileLinks=mobileNodes.map(node=>{
-      const ids=new Set(descendants(node));
-      const first=list.filter(item=>ids.has(categoryId(item)))
-        .sort((a,b)=>Number(a.order??a.ordinal??0)-Number(b.order??b.ordinal??0))[0];
+      const branch=subtree(node);
+      let first=null;
+      for(const item of list){
+        if(branch.idSet.has(categoryId(item))&&(!first||compare(item,first)<0))first=item;
+      }
       if(!first)return "";
       const href=typeof hrefForItem==="function"?hrefForItem(first):"#/browse";
-      const active=Boolean(list.find(item=>itemId(item)===current&&ids.has(categoryId(item))));
+      const active=Boolean(currentItem&&branch.idSet.has(categoryId(currentItem)));
       return '<a class="reader-works-mobile-item'+(active?' is-active':'')+'" href="'+
         escapeHTML(href)+'" title="'+escapeHTML(text(node.title))+'">'+
         '<span>'+escapeHTML(text(node.title)||"اثر")+'</span></a>';
@@ -76,34 +96,113 @@
       '<aside class="reader-works-sidebar" aria-label="فهرست همهٔ آثار '+escapeHTML(poet?.name||"شاعر")+'">'+
       '<div class="reader-works-sidebar-head"><strong>همهٔ آثار شاعر</strong><small>'+escapeHTML(poet?.name||"")+'</small></div>'+
       '<label class="reader-works-search-label" for="readerWorksSearch">جستجو در فهرست</label>'+
-      '<input id="readerWorksSearch" class="reader-works-search" type="search" autocomplete="off" placeholder="عنوان یا شمارهٔ اثر…" />'+
+      '<input id="readerWorksSearch" class="reader-works-search" type="search" autocomplete="off" placeholder="عنوان، شماره یا وزن اثر…"/>'+
+      '<div class="reader-works-search-results" hidden></div>'+
       '<nav class="reader-works-tree" aria-label="دیوان‌ها و آثار">'+nodes.map(renderNode).join("")+'</nav>'+
       '<div class="reader-works-empty" hidden>اثری با این عبارت پیدا نشد.</div></aside>';
   }
-  function attachReaderWorksNavigation(root=document) {
+  function attachReaderWorksNavigation(root=document,context={}) {
     const sidebar=root.querySelector?.(".reader-works-sidebar");
     const input=sidebar?.querySelector("#readerWorksSearch");
     if(!sidebar||!input||input.dataset.bound==="1")return;
     input.dataset.bound="1";
-    const groups=[...sidebar.querySelectorAll("[data-reader-nav-group]")];
-    const items=[...sidebar.querySelectorAll("[data-reader-nav-item]")];
+    const list=Array.isArray(context.items)?context.items:[];
+    const hrefForItem=typeof context.hrefForItem==="function"?context.hrefForItem:item=>"#/browse";
+    const PAGE_SIZE=200,SEARCH_LIMIT=100;
+    const tree=sidebar.querySelector(".reader-works-tree");
+    const searchResults=sidebar.querySelector(".reader-works-search-results");
     const empty=sidebar.querySelector(".reader-works-empty");
-    input.addEventListener("input",()=>{
-      const query=input.value.normalize("NFKC").toLocaleLowerCase("fa").trim();
-      let visible=0;
-      items.forEach(item=>{
-        const show=!query||item.dataset.search.normalize("NFKC").toLocaleLowerCase("fa").includes(query);
-        item.hidden=!show;if(show)visible++;
-      });
-      [...groups].reverse().forEach(group=>{
-        const own=!query||group.dataset.search.normalize("NFKC").toLocaleLowerCase("fa").includes(query);
-        const children=[...group.querySelectorAll(":scope > .reader-works-children > [data-reader-nav-item],:scope > .reader-works-children > [data-reader-nav-group]")];
-        const hasVisible=children.some(child=>!child.hidden);
-        group.hidden=Boolean(query&&!own&&!hasVisible);
-        if(query&&!group.hidden)group.open=true;
-      });
-      if(empty)empty.hidden=visible>0||!query;
+    const itemId=item=>String(item.id??item.key??"");
+    const itemTitle=item=>text(item.title||item.fullTitle)||("اثر "+formatCount(item.ordinal||item.order||""));
+    const itemMeta=item=>[item.metre||"",item.rhyme||"",item.sourceName||""].filter(Boolean).join(" · ");
+    const categoryId=item=>String(item.categoryId??item.scopeId??"");
+    const categoryPathById=new Map();
+    const collectCategoryPaths=(nodes,trail=[])=>{for(const node of nodes||[]){const next=[...trail,text(node.title)];categoryPathById.set(String(node.id),next.filter(Boolean).join(" / "));collectCategoryPaths(node.children||[],next);}};
+    collectCategoryPaths(Array.isArray(context.categories)?context.categories:[]);
+    const normalize=value=>String(value??"").normalize("NFKC").replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/ـ/g,"").replace(/[\u064b-\u065f\u0670]/g,"").replace(/[\u200c\u200d]/g," ").replace(/\s+/g," ").trim().toLocaleLowerCase("fa");
+    const formatItem=(item,includeCategory=false)=>{
+      const title=itemTitle(item),meta=itemMeta(item);
+      const category=includeCategory?(categoryPathById.get(categoryId(item))||""):"";
+      const href=hrefForItem(item),active=itemId(item)===String(context.currentId??"");
+      return '<a class="reader-works-item'+(active?' is-active':'')+'" data-reader-nav-item data-search="'+escapeHTML(title+" "+meta+" "+category+" "+(item.order??""))+
+        '" href="'+escapeHTML(href)+'"'+(active?' aria-current="page"':'')+'><span>'+escapeHTML(title)+'</span>'+
+        (meta||category?'<small>'+escapeHTML([category,meta].filter(Boolean).join(" · "))+'</small>':"")+'</a>';
+    };
+    const groups=[...sidebar.querySelectorAll("[data-reader-nav-group]")];
+    const renderCategoryPage=details=>{
+      if(!details?.open)return;
+      const host=details.querySelector(":scope > .reader-works-children > .reader-works-items");
+      if(!host||host.dataset.rendered==="1")return;
+      const key=host.dataset.readerNavItemsFor;
+      const rows=list.filter(item=>categoryId(item)===String(key))
+        .sort((a,b)=>Number(a.order??a.ordinal??0)-Number(b.order??b.ordinal??0)||Number(a.id??0)-Number(b.id??0));
+      const total=rows.length;
+      const currentId=String(context.currentId??"");
+      const selectedIndex=rows.findIndex(item=>itemId(item)===currentId);
+      const start=selectedIndex>=PAGE_SIZE?Math.floor(selectedIndex/PAGE_SIZE)*PAGE_SIZE:0;
+      const end=Math.min(total,start+PAGE_SIZE);
+      host.innerHTML=rows.slice(start,end).map(item=>formatItem(item,false)).join("");
+      const controls=[];
+      if(start>0)controls.push('<button type="button" class="reader-works-load-more" data-load-direction="previous">نمایش آثار پیشین</button>');
+      if(end<total)controls.push('<button type="button" class="reader-works-load-more" data-load-direction="next">نمایش '+formatCount(Math.min(PAGE_SIZE,total-end))+' اثر دیگر</button>');
+      host.insertAdjacentHTML("beforeend",controls.join(""));
+      host.dataset.rendered="1";
+      host.dataset.offset=String(start);
+      host.dataset.total=String(total);
+    };
+    const renderCategoryWindow=(host,direction)=>{
+      const key=host.dataset.readerNavItemsFor;
+      const rows=list.filter(item=>categoryId(item)===String(key))
+        .sort((a,b)=>Number(a.order??a.ordinal??0)-Number(b.order??b.ordinal??0)||Number(a.id??0)-Number(b.id??0));
+      const offset=Number(host.dataset.offset)||0;
+      const nextOffset=direction==="previous"?Math.max(0,offset-PAGE_SIZE):Math.min(Math.max(0,rows.length-PAGE_SIZE),offset+PAGE_SIZE);
+      const end=Math.min(rows.length,nextOffset+PAGE_SIZE);
+      const html=rows.slice(nextOffset,end).map(item=>formatItem(item,false)).join("");
+      const controls=[];
+      if(nextOffset>0)controls.push('<button type="button" class="reader-works-load-more" data-load-direction="previous">نمایش آثار پیشین</button>');
+      if(end<rows.length)controls.push('<button type="button" class="reader-works-load-more" data-load-direction="next">نمایش '+formatCount(Math.min(PAGE_SIZE,rows.length-end))+' اثر دیگر</button>');
+      host.innerHTML=html+controls.join("");
+      host.dataset.offset=String(nextOffset);
+    };
+    groups.forEach(group=>{
+      group.addEventListener("toggle",()=>{if(group.open)renderCategoryPage(group);});
+      if(group.open)renderCategoryPage(group);
     });
+    tree?.addEventListener("click",event=>{
+      const button=event.target.closest(".reader-works-load-more");
+      if(!button)return;
+      const host=button.closest(".reader-works-items");
+      if(host)renderCategoryWindow(host,button.dataset.loadDirection);
+    });
+    const allSearchRows=list.map(item=>{
+      const title=itemTitle(item),meta=itemMeta(item);
+      const category=categoryPathById.get(categoryId(item))||"";
+      return {item,title,meta,category,haystack:normalize(title+" "+meta+" "+(item.order??"")+" "+category)};
+    });
+    const renderSearch=()=>{
+      const query=normalize(input.value);
+      if(!query){
+        searchResults.hidden=true;
+        searchResults.innerHTML="";
+        tree.hidden=false;
+        empty.hidden=true;
+        return;
+      }
+      const terms=query.split(" ").filter(Boolean);
+      const matches=allSearchRows.filter(row=>terms.every(term=>row.haystack.includes(term)));
+      const visible=matches.slice(0,SEARCH_LIMIT);
+      searchResults.innerHTML=visible.map(row=>formatItem(row.item,true)).join("");
+      searchResults.hidden=false;
+      tree.hidden=true;
+      empty.hidden=matches.length>0;
+      if(matches.length>SEARCH_LIMIT){
+        searchResults.insertAdjacentHTML("beforeend",'<div class="reader-works-search-count">'+
+          formatCount(matches.length)+' نتیجه؛ '+formatCount(SEARCH_LIMIT)+' نتیجهٔ نخست نمایش داده شده است.</div>');
+      }else if(matches.length){
+        searchResults.insertAdjacentHTML("beforeend",'<div class="reader-works-search-count">'+formatCount(matches.length)+' نتیجه</div>');
+      }
+    };
+    input.addEventListener("input",renderSearch);
   }
   window.ReaderWorksNavigation=Object.freeze({render:renderReaderWorksNavigation,attach:attachReaderWorksNavigation});
   function renderWorkCard(work) {

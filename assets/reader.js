@@ -1,7 +1,10 @@
 /* Lazy professional reader for Ganjoor poem data. */
 "use strict";
 (() => {
- const app=document.getElementById("app"), packs=new Map();
+ const app=document.getElementById("app");
+ const legacyPacks=new Map(),indexPacks=new Map(),chunkPacks=new Map();
+ const READER_SHARD_VERSION="reader-lazy-shards-20261206-r1";
+ const MAX_READER_INDEXES=8,MAX_READER_CHUNKS=12;
  const cat=()=>window.__edabiyatCatalogue;
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const fa=v=>Number(v||0).toLocaleString("fa-IR");
@@ -49,17 +52,85 @@
     return new Response(stream).json();
   }
  const src=u=>{if(typeof u!=="string")return "https://ganjoor.net";if(u.startsWith("/")&&!u.startsWith("//"))return "https://ganjoor.net"+u;try{const x=new URL(u);return x.protocol==="https:"&&x.hostname==="ganjoor.net"?x.href:"https://ganjoor.net";}catch{return "https://ganjoor.net";}};
- async function pack(slug){
-  if(packs.has(slug))return packs.get(slug);
+ async function compressedJson(url){
+  if(typeof DecompressionStream!=="function")throw new Error("مرورگر فعلی بازکردن بسته‌های فشرده را پشتیبانی نمی‌کند.");
+  const response=await fetch(url,{cache:"force-cache"});
+  if(!response.ok)throw new Error("دریافت بستهٔ فشرده ناموفق بود: HTTP "+response.status);
+  const bytes=await response.arrayBuffer();
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return await new Response(stream).json();
+ }
+ async function legacyPack(slug){
+  if(legacyPacks.has(slug))return legacyPacks.get(slug);
   const task=(async()=>{
    let d=null;
-   try{const r=await fetch("./data/full/readers/"+encodeURIComponent(slug)+".json.gz?v=reader-assets-20261123-rubai-order-r3",{cache:"force-cache"});
-    if(r.ok&&typeof DecompressionStream==="function"){const s=new Blob([await r.arrayBuffer()]).stream().pipeThrough(new DecompressionStream("gzip"));d=await new Response(s).json();}
-   }catch(e){console.warn("Reader gzip unavailable; using JSON fallback.",e);}
+   try{d=await compressedJson("./data/full/readers/"+encodeURIComponent(slug)+".json.gz?v=reader-assets-20261123-rubai-order-r3");}
+   catch(e){console.warn("Reader shard index unavailable; using the original reader pack for compatibility.",e);}
+   if(!d){try{d=await decodeGzipText("./data/full/readers/"+encodeURIComponent(slug)+".txt?v=reader-assets-20261123-rubai-order-r3");}catch(e){console.warn("Reader text-compressed fallback unavailable; using raw JSON.",e);}}
    if(!d){const r=await fetch("./data/full/readers/"+encodeURIComponent(slug)+".json?v=reader-assets-20261123-rubai-order-r3",{cache:"force-cache"});if(!r.ok)throw Error("دریافت متن آثار ناموفق بود: HTTP "+r.status);d=await r.json();}
    if(d.schemaVersion!=="1.0.0"||d.packType!=="poet-reader"||!Array.isArray(d.poems)||d.sourceCommit!==cat().corpus.source.commit)throw Error("ساختار یا نسخهٔ بستهٔ خوانش معتبر نیست.");
    return d;
-  })().catch(e=>{packs.delete(slug);throw e;});packs.set(slug,task);return task;
+  })().catch(error=>{legacyPacks.delete(slug);throw error;});
+  legacyPacks.set(slug,task);
+  return task;
+ }
+ async function readerIndex(slug){
+  if(indexPacks.has(slug)){
+   const cached=indexPacks.get(slug);indexPacks.delete(slug);indexPacks.set(slug,cached);return cached;
+  }
+  const task=(async()=>{
+   try{
+    const data=await compressedJson("./data/full/reader-index/"+encodeURIComponent(slug)+".json.gz?v="+READER_SHARD_VERSION);
+    if(data.schemaVersion!=="1.0.0"||data.packType!=="poet-reader-index"||
+       data.poetSlug!==slug||!Array.isArray(data.poems)||
+       data.poemCount!==data.poems.length||
+       data.sourceCommit!==cat().corpus.source.commit)throw new Error("فهرست سبک آثار شاعر معتبر یا هم‌نسخه نیست.");
+    return data;
+   }catch(error){
+    console.warn("Reader index could not be used; falling back to the original poet pack.",error);
+    return await legacyPack(slug);
+   }
+  })().catch(error=>{indexPacks.delete(slug);throw error;});
+  indexPacks.set(slug,task);
+  while(indexPacks.size>MAX_READER_INDEXES)indexPacks.delete(indexPacks.keys().next().value);
+  return task;
+ }
+ async function readerChunk(slug,chunkId){
+  const number=Number(chunkId);
+  if(!Number.isSafeInteger(number)||number<0)throw new Error("شناسهٔ بستهٔ شعر معتبر نیست.");
+  const key=slug+":"+number;
+  if(chunkPacks.has(key)){
+   const cached=chunkPacks.get(key);chunkPacks.delete(key);chunkPacks.set(key,cached);return cached;
+  }
+  const file=String(number).padStart(5,"0")+".json.gz";
+  const task=(async()=>{
+   const data=await compressedJson("./data/full/reader-chunks/"+encodeURIComponent(slug)+"/"+file+"?v="+READER_SHARD_VERSION);
+   if(data.schemaVersion!=="1.0.0"||data.packType!=="poet-reader-chunk"||
+      data.poetSlug!==slug||data.chunk!==number||
+      !Array.isArray(data.poems)||data.poemCount!==data.poems.length||
+      data.sourceCommit!==cat().corpus.source.commit)throw new Error("بستهٔ محتوایی شعر معتبر یا هم‌نسخه نیست.");
+   return data;
+  })().catch(error=>{chunkPacks.delete(key);throw error;});
+  chunkPacks.set(key,task);
+  while(chunkPacks.size>MAX_READER_CHUNKS)chunkPacks.delete(chunkPacks.keys().next().value);
+  return task;
+ }
+ async function poemFromReaderRow(slug,row){
+  if(row?.chunk===undefined||row?.chunk===null)return row;
+  const chunk=await readerChunk(slug,row.chunk);
+  const poem=chunk.poems.find(item=>Number(item.id)===Number(row.id));
+  if(!poem)throw new Error("متن شعر در بستهٔ محتوایی مربوط پیدا نشد: "+row.id);
+  return poem;
+ }
+ async function poemsFromReaderRows(slug,rows){
+  const selected=Array.isArray(rows)?rows:[];
+  if(!selected.length)return [];
+  if(selected.some(row=>row?.chunk===undefined||row?.chunk===null))return selected;
+  const chunkIds=[...new Set(selected.map(row=>Number(row.chunk)))];
+  const chunks=await Promise.all(chunkIds.map(chunkId=>readerChunk(slug,chunkId)));
+  const byId=new Map();
+  for(const chunk of chunks)for(const poem of chunk.poems)byId.set(Number(poem.id),poem);
+  return selected.map(row=>byId.get(Number(row.id))).filter(Boolean);
  }
  function locate(nodes,id,path=[]){for(const n of nodes||[]){const p=[...path,n];if(+n.id===+id)return{node:n,path:p};const f=locate(n.children||[],id,p);if(f)return f;}return null;}
  function categoryTreeIds(node){const ids=[+node.id];for(const child of node.children||[])ids.push(...categoryTreeIds(child));return ids;}
@@ -94,12 +165,12 @@
   return matched.join("");
  }
 
- function poemRows(rows,slug,offset=0){return rows.map((p,i)=>{const f=(p.sections||[]).find(s=>s.format)?.format;const m=[f?form(f):"",p.metre||"",p.rhyme?"قافیه: "+p.rhyme:""].filter(Boolean).join(" · ");return `<a class="reader-poem-row" href="#/read/${encodeURIComponent(slug)}/${p.id}"><span class="reader-poem-index">${fa(offset+i+1)}</span><span class="reader-poem-main"><strong>${esc(p.title||p.fullTitle||"بی‌عنوان")}</strong><small>${esc(m||"فرادادهٔ قالب/وزن ثبت نشده")}</small></span><span class="reader-row-arrow">←</span></a>`;}).join("");}
+ function poemRows(rows,slug,offset=0){return rows.map((p,i)=>{const f=p.format||(p.sections||[]).find(s=>s.format)?.format;const m=[f?form(f):"",p.metre||"",p.rhyme?"قافیه: "+p.rhyme:""].filter(Boolean).join(" · ");return `<a class="reader-poem-row" href="#/read/${encodeURIComponent(slug)}/${p.id}"><span class="reader-poem-index">${fa(offset+i+1)}</span><span class="reader-poem-main"><strong>${esc(p.title||p.fullTitle||"بی‌عنوان")}</strong><small>${esc(m||"فرادادهٔ قالب/وزن ثبت نشده")}</small></span><span class="reader-row-arrow">←</span></a>`;}).join("");}
  async function renderWork(slug,id,page=1){
   const route=location.hash,poet=cat()?.poets.find(p=>p.slug===slug),loc=poet&&locate(poet.categories,id);
   if(!poet||!loc){app.innerHTML='<section class="error-card"><h2>دسته یا شاعر پیدا نشد</h2><a class="btn-secondary" href="#/browse">فهرست شاعران</a></section>';return;}
   app.innerHTML='<section class="loading-state"><span class="loader-ring"></span><p>در حال بارگذاری آثار…</p></section>';
-  try{const d=await pack(slug);if(location.hash!==route)return;const node=loc.node;
+  try{const d=await readerIndex(slug);if(location.hash!==route)return;const node=loc.node;
    const unitLabel=poet.counts?.readerUnitLabel||"شعر";
    const rows=d.poems.filter(p=>+p.categoryId===+id).sort((a,b)=>a.order-b.order||a.id-b.id),searchRows=workScopeRows(d,poet,loc);
    const size=50,pages=Math.max(1,Math.ceil(rows.length/size)),cur=Math.min(pages,Math.max(1,page)),shown=rows.slice((cur-1)*size,cur*size);
@@ -131,7 +202,28 @@
    if(workSearchBox&&workBreadcrumb){workBreadcrumb.classList.add("has-work-search");workBreadcrumb.appendChild(workSearchBox);}
    const workSearchInput=app.querySelector("#readerWorkSearch"),workSearchCount=app.querySelector("#readerWorkSearchCount"),resultHost=app.querySelector(".reader-poem-list")||app.querySelector(".reader-list-section .empty-detail"),workPager=app.querySelector(".reader-pager");
    const originalHostClass=resultHost?.className||"",originalHostHTML=resultHost?.innerHTML||"";
-   const runWorkSearch=()=>{const q=workSearchInput.value.trim();if(!q){if(resultHost){resultHost.className=originalHostClass;resultHost.innerHTML=originalHostHTML;}if(workPager)workPager.hidden=false;workSearchCount.textContent="جستجو در کل «"+(crumbPath[0]?.title||node.title)+"»";return;}const output=workSearchRows(searchRows,slug,q),count=(output.match(/reader-work-search-result/g)||[]).length;if(resultHost){resultHost.className=count?"reader-poem-list":"empty-detail";resultHost.innerHTML=count?output:"در این اثر نتیجه‌ای برای این عبارت پیدا نشد.";}if(workPager)workPager.hidden=true;workSearchCount.textContent=fa(count)+" نتیجه در کل اثر";};
+   let workSearchRun=0;
+   const runWorkSearch=async()=>{
+    const q=workSearchInput.value.trim(),run=++workSearchRun;
+    if(!q){
+     if(resultHost){resultHost.className=originalHostClass;resultHost.innerHTML=originalHostHTML;}
+     if(workPager)workPager.hidden=false;
+     workSearchCount.textContent="جستجو در کل «"+(crumbPath[0]?.title||node.title)+"»";
+     return;
+    }
+    workSearchCount.textContent="در حال بارگذاری بخش‌های لازم برای جست‌وجو…";
+    try{
+     const fullRows=await poemsFromReaderRows(slug,searchRows);
+     if(run!==workSearchRun||workSearchInput.value.trim()!==q||location.hash!==route)return;
+     const output=workSearchRows(fullRows,slug,q),count=(output.match(/reader-work-search-result/g)||[]).length;
+     if(resultHost){resultHost.className=count?"reader-poem-list":"empty-detail";resultHost.innerHTML=count?output:"در این اثر نتیجه‌ای برای این عبارت پیدا نشد.";}
+     if(workPager)workPager.hidden=true;
+     workSearchCount.textContent=fa(count)+" نتیجه در کل اثر";
+    }catch(error){
+     if(run!==workSearchRun)return;
+     workSearchCount.textContent="جست‌وجو انجام نشد: "+error.message;
+    }
+   };
    workSearchInput?.addEventListener("input",runWorkSearch);
    app.querySelector("#readerWorkSearchClear")?.addEventListener("click",()=>{workSearchInput.value="";runWorkSearch();workSearchInput.focus();});
   }catch(e){if(location.hash===route)app.innerHTML=`<section class="error-card"><h2>فهرست آثار بارگذاری نشد</h2><p>${esc(e.message)}</p><a class="btn-secondary" href="#/poet/${slug}">بازگشت</a></section>`;}
@@ -215,7 +307,7 @@
  async function renderReader(slug,id,search={}){
   const route=location.hash,poet=cat()?.poets.find(p=>p.slug===slug),highlightTerms=readerHighlightTerms(search?.query||""),requestedOrder=search?.unitOrder!==null&&search?.unitOrder!==undefined&&search?.unitOrder!==""&&Number.isSafeInteger(Number(search.unitOrder))?Number(search.unitOrder):null;if(!poet||!Number.isFinite(id)){app.innerHTML='<section class="error-card"><h2>نشانی شعر معتبر نیست</h2><a class="btn-secondary" href="#/browse">فهرست شاعران</a></section>';return;}
   app.innerHTML='<section class="loading-state"><span class="loader-ring"></span><p>در حال بارگذاری شعر…</p></section>';
-  try{const d=await pack(slug);if(location.hash!==route)return;const p=d.poems.find(x=>+x.id===+id);if(!p){app.innerHTML='<section class="error-card"><h2>متن شعر پیدا نشد</h2><a class="btn-secondary" href="#/poet/'+slug+'">بازگشت</a></section>';return;}
+  try{const d=await readerIndex(slug);if(location.hash!==route)return;const row=d.poems.find(x=>+x.id===+id);if(!row){app.innerHTML='<section class="error-card"><h2>متن شعر پیدا نشد</h2><a class="btn-secondary" href="#/poet/'+slug+'">بازگشت</a></section>';return;}const p=await poemFromReaderRow(slug,row);if(location.hash!==route)return;
    const wholePoemSection=(p.sections||[]).find(x=>x.type==="WholePoem");
    const poemRhyme=String(p.rhyme||wholePoemSection?.rhyme||"").trim();
    const similarEligible=Boolean(String(p.metre||"").trim()&&poemRhyme);
@@ -230,7 +322,7 @@
    <article id="readerPage" class="reader-page" data-reading-theme="${s.theme}" data-reader-width="${s.width}" data-reader-font="${s.fontFamily}" style="--reader-font-size:${s.font}px;--reader-line-height:${s.line}"><header class="reader-poem-title"><span>۞</span><h2>${esc(p.title||"بی‌عنوان")}</h2>${similarEligible?'<div class="reader-poetry-tools" aria-label="\u0634\u0639\u0631\u0647\u0627\u06cc \u0645\u0634\u0627\u0628\u0647"><button type="button" class="btn-secondary" data-poetry-tool="similar" data-poet-slug="'+esc(slug)+'" data-poem-id="'+p.id+'">\u0634\u0639\u0631\u0647\u0627\u06cc \u0645\u0634\u0627\u0628\u0647</button></div>':""}</header><div class="reader-poem-meta">${p.metre?`<span><small>وزن</small><b>${esc(p.metre)}</b></span>`:""}${!(p.verses||[]).some(v=>v.position==="Paragraph")&&p.rhyme?`<span><small>قافیه</small><b>${esc(p.rhyme)}</b></span>`:""}</div><div id="readerPoetryToolsResults" class="reader-poetry-tools-results" aria-live="polite" hidden></div>${p.sourceName?`<div class="reader-source-inline">منبع: ${esc(p.sourceName)}</div>`:""}<div class="reader-print-author">${esc(poet.name)}</div><div class="reader-poem-body">${poemBody(p,highlightTerms,poet.recordType === "curated-edition",slug === "shokat-bokharaee-epub-2026" && needsShokatHemistichSwap(p))}</div></article>
    <section id="readerVerseActions" class="reader-personal-actions" hidden aria-label="ابزارهای شخصی بیت انتخاب‌شده"><div><strong id="readerSelectedVerseLabel">یک مصرع را انتخاب کنید</strong><small id="readerPersonalFeedback">یادداشت و برچسب فقط برای صاحب حساب قابل مشاهده است.</small></div><div class="reader-personal-action-buttons"><button type="button" data-personal-action="bookmark">☆ نشان‌گذاری</button><button type="button" data-personal-action="highlight">هایلایت</button><button type="button" data-personal-action="note">یادداشت</button><button type="button" data-personal-action="label">برچسب</button><button type="button" data-personal-action="collection">افزودن به مجموعه</button></div></section>
    <nav class="reader-prev-next" aria-label="پیمایش آثار">${prev?`<a class="reader-neighbor" href="#/read/${slug}/${prev.id}"><small>اثر پیشین</small><strong>${esc(prev.title||prev.fullTitle)}</strong></a>`:'<span class="reader-neighbor is-disabled">ابتدای فهرست</span>'}${next?`<a class="reader-neighbor reader-next" href="#/read/${slug}/${next.id}"><small>اثر بعدی</small><strong>${esc(next.title||next.fullTitle)}</strong></a>`:'<span class="reader-neighbor is-disabled">پایان فهرست</span>'}</nav></div></div>`;
-   window.ReaderWorksNavigation?.attach(app);
+   window.ReaderWorksNavigation?.attach(app,{items:d.poems,categories:poet.categories,currentId:p.id,hrefForItem:item=>"#/read/"+encodeURIComponent(slug)+"/"+item.id});
    window.JanparvarPoemComments?.mount({root:app,poetSlug:slug,poemId:Number(p.id)});
    fitMobileHemistichs();
    if(document.fonts?.ready)document.fonts.ready.then(fitMobileHemistichs);
@@ -364,7 +456,8 @@
        }
        return;
       }catch(error){
-       if(error.status!==401)throw error;
+       // Offline/local reading must retain poem bookmarks when the optional community API is unavailable.
+       if(![401,502,503,504].includes(Number(error?.status)))throw error;
       }
      }
      paintPoemBookmark(!marks().includes(key));
@@ -400,7 +493,26 @@
     }
    });
    const inWorkInput=app.querySelector("#readerInWorkSearch"),inWorkCount=app.querySelector("#readerInWorkSearchCount"),inWorkResults=app.querySelector("#readerInWorkSearchResults");
-   const runInWorkSearch=()=>{const q=inWorkInput.value.trim();if(!q){inWorkResults.hidden=true;inWorkResults.innerHTML="";inWorkCount.textContent="جستجو در کل مجموعهٔ آثار";return;}const html=workSearchRows(searchScopeRows,slug,q),count=(html.match(/reader-work-search-result/g)||[]).length;inWorkResults.innerHTML=count?`<div class="reader-in-work-results-head">${fa(count)} نتیجه در کل اثر</div><div class="reader-poem-list">${html}</div>`:`<div class="empty-detail">در کل این اثر نتیجه‌ای پیدا نشد.</div>`;inWorkResults.hidden=false;inWorkCount.textContent=fa(count)+" نتیجه در کل اثر";};
+   let inWorkSearchRun=0;
+   const runInWorkSearch=async()=>{
+    const q=inWorkInput.value.trim(),run=++inWorkSearchRun;
+    if(!q){inWorkResults.hidden=true;inWorkResults.innerHTML="";inWorkCount.textContent="جستجو در کل مجموعهٔ آثار";return;}
+    inWorkCount.textContent="در حال بارگذاری بخش‌های لازم…";
+    try{
+     const fullRows=await poemsFromReaderRows(slug,searchScopeRows);
+     if(run!==inWorkSearchRun||inWorkInput.value.trim()!==q||location.hash!==route)return;
+     const html=workSearchRows(fullRows,slug,q),count=(html.match(/reader-work-search-result/g)||[]).length;
+     inWorkResults.innerHTML=count
+      ? '<div class="reader-in-work-results-head">'+fa(count)+' نتیجه در کل اثر</div><div class="reader-poem-list">'+html+'</div>'
+      : '<div class="empty-detail">در کل این اثر نتیجه‌ای پیدا نشد.</div>';
+     inWorkResults.hidden=false;
+     inWorkCount.textContent=fa(count)+" نتیجه در کل اثر";
+    }catch(error){
+     if(run!==inWorkSearchRun)return;
+     inWorkResults.innerHTML='<div class="empty-detail">جست‌وجو انجام نشد: '+esc(error.message)+'</div>';
+     inWorkResults.hidden=false;
+    }
+   };
    inWorkInput?.addEventListener("input",runInWorkSearch);
    app.querySelector("#readerInWorkSearchClear")?.addEventListener("click",()=>{inWorkInput.value="";runInWorkSearch();inWorkInput.focus();});
    app.focus({preventScroll:true});
