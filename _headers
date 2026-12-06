@@ -11,13 +11,16 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-/data/*
-  Cache-Control: public, max-age=86400
-
 /data/full/research/*
   Cache-Control: public, max-age=31536000, immutable
 
 /data/full/search-cache/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/data/full/readers/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/data/full/lexical/*
   Cache-Control: public, max-age=31536000, immutable
 
 /data/full/research-manifest.json
