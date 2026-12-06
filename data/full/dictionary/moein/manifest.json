@@ -1,0 +1,221 @@
+{
+  "schemaVersion": "1.0.0",
+  "dictionary": "Moein",
+  "source": {
+    "id": "mansour-moein",
+    "name": "فرهنگ معین",
+    "repository": "https://github.com/MansourM/persian-to-persian-dictionary",
+    "files": [
+      "moein/dictionary.csv",
+      "moein/dictionary.sql",
+      "moein/words.txt"
+    ],
+    "license": "GPL-2.0 repository license; confirm separate dictionary text redistribution terms before public release",
+    "attribution": "سیدمنصور میربهبهانی — sm.mirbehbahani@gmail.com"
+  },
+  "statistics": {
+    "entryCount": 36098,
+    "uniqueWordCount": 32801,
+    "shardCount": 33
+  },
+  "shards": {
+    "آ": {
+      "file": "u-0622.json.gz",
+      "entryCount": 1169,
+      "compressedBytes": 51682,
+      "sha256": "11A42BFDA43C0B3739B39C4EC03FEBB12710ACC371C3BAC7657EA69B3A018EA2"
+    },
+    "ا": {
+      "file": "u-0627.json.gz",
+      "entryCount": 3270,
+      "compressedBytes": 131097,
+      "sha256": "421EA95E0F68BDBFBB04F8F6B62E1AF12BFEB34D63A67BC9B5EB7A3BDCB89866"
+    },
+    "ب": {
+      "file": "u-0628.json.gz",
+      "entryCount": 1953,
+      "compressedBytes": 78105,
+      "sha256": "DA48C4CC5B314DCCC2E23D859043C80E3C7EE43BBDE26C14BF14D9A558F9D2F7"
+    },
+    "ت": {
+      "file": "u-062a.json.gz",
+      "entryCount": 2455,
+      "compressedBytes": 85563,
+      "sha256": "8DEAE5AFD53180948B28A2536311C07707F6B2C8CFAFC5A9C80634A5307E5F37"
+    },
+    "ث": {
+      "file": "u-062b.json.gz",
+      "entryCount": 138,
+      "compressedBytes": 6043,
+      "sha256": "9D91B75089F8635195B0A431F026BC0896D7491D8C0BB30899723726D82576DE"
+    },
+    "ج": {
+      "file": "u-062c.json.gz",
+      "entryCount": 832,
+      "compressedBytes": 31902,
+      "sha256": "B5646699C52FCAF10EFC0E6F73CAAA897C7CE96B19CDE3BA2541ACE2EE4E91FD"
+    },
+    "ح": {
+      "file": "u-062d.json.gz",
+      "entryCount": 618,
+      "compressedBytes": 22388,
+      "sha256": "22407720E00DA672EA24E2BE283BAF55BAB9CC7895E0B1B9127179E1D172C11A"
+    },
+    "خ": {
+      "file": "u-062e.json.gz",
+      "entryCount": 1029,
+      "compressedBytes": 37984,
+      "sha256": "595C8159B583C5F5EDC3432729035A9685173817F03568A6ED989BC005E9B1EC"
+    },
+    "د": {
+      "file": "u-062f.json.gz",
+      "entryCount": 1386,
+      "compressedBytes": 54092,
+      "sha256": "80E0BE0FA9AD7402B1B681728D7A9519B797FFEAABAB79AB939E3E1756E65ABD"
+    },
+    "ذ": {
+      "file": "u-0630.json.gz",
+      "entryCount": 189,
+      "compressedBytes": 8312,
+      "sha256": "3DCFE020886A005BA9BC8B84096C6647D269F3AD714E3C5837A2671991626BBC"
+    },
+    "ر": {
+      "file": "u-0631.json.gz",
+      "entryCount": 1150,
+      "compressedBytes": 40653,
+      "sha256": "23EEED178A6CAF822265D67A60135A647E6B389EAC87737CDE55A342BA703A84"
+    },
+    "ز": {
+      "file": "u-0632.json.gz",
+      "entryCount": 676,
+      "compressedBytes": 25457,
+      "sha256": "855178D921F0FFF409B5A576F1DFC17851CAEF8269DC19F0B88A4F837B766E7C"
+    },
+    "س": {
+      "file": "u-0633.json.gz",
+      "entryCount": 1805,
+      "compressedBytes": 73819,
+      "sha256": "0CFF14F19B51E97C516E8D0DEF83707DA44BCB33F1083EE9816FFA177DDD0804"
+    },
+    "ش": {
+      "file": "u-0634.json.gz",
+      "entryCount": 1078,
+      "compressedBytes": 43796,
+      "sha256": "143E5587B3E4B0C8A7105D4F50C1A8CD90F1EAC8C4648725BBE93DCDCAA5A2B0"
+    },
+    "ص": {
+      "file": "u-0635.json.gz",
+      "entryCount": 395,
+      "compressedBytes": 16793,
+      "sha256": "4D4051B3C4280BD25A2862CBBA27B391450B975A12B571A6B749261D30A2F4CB"
+    },
+    "ض": {
+      "file": "u-0636.json.gz",
+      "entryCount": 137,
+      "compressedBytes": 5613,
+      "sha256": "7AB9883C86E28778F953001A663894583ED404729AF192AA68581A15F105F953"
+    },
+    "ط": {
+      "file": "u-0637.json.gz",
+      "entryCount": 364,
+      "compressedBytes": 14590,
+      "sha256": "CEBFB10BA748EAEB918E4D241C56C4773708F6F5DC351B073BAEC86C641CCC86"
+    },
+    "ظ": {
+      "file": "u-0638.json.gz",
+      "entryCount": 63,
+      "compressedBytes": 2464,
+      "sha256": "68C4820D9748CDAA9278380BD21B9E19E59957EA3B6180AA6F46D7A2A6C4D56F"
+    },
+    "ع": {
+      "file": "u-0639.json.gz",
+      "entryCount": 761,
+      "compressedBytes": 28937,
+      "sha256": "783873965A979C940051C639923503B364380BFA99CEDE7C9955FC79726373FE"
+    },
+    "غ": {
+      "file": "u-063a.json.gz",
+      "entryCount": 638,
+      "compressedBytes": 23761,
+      "sha256": "19F6EDA38D007F94B85FC664513BD9F48E918ED98FCD03383D446CD89CE60ED9"
+    },
+    "ف": {
+      "file": "u-0641.json.gz",
+      "entryCount": 1213,
+      "compressedBytes": 47398,
+      "sha256": "DF307710D10A3B313B8054550767A1C7D80EF473FDDBA158816E326F33968F15"
+    },
+    "ق": {
+      "file": "u-0642.json.gz",
+      "entryCount": 835,
+      "compressedBytes": 34071,
+      "sha256": "4DD6DA5F6A6055C85E21048A62078052050F2956ED9677F79870DEE2E6114669"
+    },
+    "ل": {
+      "file": "u-0644.json.gz",
+      "entryCount": 885,
+      "compressedBytes": 32152,
+      "sha256": "D093888DF98EE22C0CCD71B06C945372098F3DE2319A651FF24FA736C6E01EEF"
+    },
+    "م": {
+      "file": "u-0645.json.gz",
+      "entryCount": 4572,
+      "compressedBytes": 156547,
+      "sha256": "8A66950A90CEA7881DE9E997E000BA3405499DB320C5F4731DCA3AB0CAD90FAC"
+    },
+    "ن": {
+      "file": "u-0646.json.gz",
+      "entryCount": 1493,
+      "compressedBytes": 53142,
+      "sha256": "73CDA950AB940C3FAD0883B5AEEA168DAC597152A4A83A798B28AA8A07CBACAD"
+    },
+    "ه": {
+      "file": "u-0647.json.gz",
+      "entryCount": 714,
+      "compressedBytes": 27696,
+      "sha256": "196A3F7190A3FDEABD1AA71610EC2102BD604B00D98E9D036F0C0E547ED00551"
+    },
+    "و": {
+      "file": "u-0648.json.gz",
+      "entryCount": 792,
+      "compressedBytes": 30404,
+      "sha256": "025F4907AC12256A65BE0F7EB7A1CEBAA60C6BEC34FEA1AFBA436D6D65FD7822"
+    },
+    "پ": {
+      "file": "u-067e.json.gz",
+      "entryCount": 1650,
+      "compressedBytes": 70529,
+      "sha256": "3B29EFA919ABD35A447190EEBCD7B1150A54C0BA2213B949589E4858611317B5"
+    },
+    "چ": {
+      "file": "u-0686.json.gz",
+      "entryCount": 617,
+      "compressedBytes": 25992,
+      "sha256": "C64A597ABDFBFCAD712C1DAB2FD7448D5D6EE25B4EB90F916D391CC982D81476"
+    },
+    "ژ": {
+      "file": "u-0698.json.gz",
+      "entryCount": 108,
+      "compressedBytes": 4832,
+      "sha256": "83B2D300A793FEA8FFBB5DB1AB6B6AA7BBFC0CA1072E05A3F82DF0E3D257E273"
+    },
+    "ک": {
+      "file": "u-06a9.json.gz",
+      "entryCount": 1750,
+      "compressedBytes": 71408,
+      "sha256": "03420B1FF9263C75AEC3D03320352507DC9E7BA430F526F7539A3D2CC54856A6"
+    },
+    "گ": {
+      "file": "u-06af.json.gz",
+      "entryCount": 1016,
+      "compressedBytes": 40303,
+      "sha256": "06366EB9FF0F4EDED7811905443C2B04F143A8BD2A5A042BEACA15C76CEC103C"
+    },
+    "ی": {
+      "file": "u-06cc.json.gz",
+      "entryCount": 347,
+      "compressedBytes": 14257,
+      "sha256": "5406FFB079221A35262305A16C493B60E0365A76C34B832C455A6403F43AB108"
+    }
+  }
+}
