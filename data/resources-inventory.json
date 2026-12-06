@@ -1,0 +1,511 @@
+{
+  "schemaVersion": "1.0.0",
+  "intro": "فهرست ممیزی‌شدهٔ منابع داده، ابزارها، مدل‌ها، بسته‌های نرم‌افزاری، کتاب‌های مبنا و ابزارهای اختصاصی که در ساخت، پردازش، پژوهش، آزمون یا نگهداری «ادبیات جان‌پرور» به‌کار رفته‌اند. وضعیت هر مورد مشخص شده تا ابزار فعال با مورد آزمایشی، دریافت ناقص، هدف استقرار یا ابزار بیرون از runtime اشتباه نشود.",
+  "statusLegend": "«فعال» یعنی در مسیر فعلی سایت/API یا فرایند ساخت داده مصرف می‌شود؛ «آزمایش‌شده» یعنی نصب یا اجرای ثبت‌شده دارد اما لزوماً در محصول فعال نیست؛ «ناقص/اجرا نشده» یعنی بخشی از ابزار یا مدل آماده شده ولی پیش‌نیاز کامل نیست؛ «هدف استقرار» یعنی برای محیط تولید پیش‌بینی شده اما اتصال فعلی ندارد؛ «ابزار داخلی» یعنی کد اختصاصی همین پروژه است؛ «محیط توسعه» یعنی برای ساخت و نگهداری استفاده شده و جزو محصول منتشرشده نیست. وابستگی‌های انتقالی و ریزبسته‌های غیرمستقیم به‌صورت جداگانه فهرست نشده‌اند.",
+  "groups": [
+    {
+      "title": "پیکرهٔ اصلی و منابع مستقل",
+      "note": "نسخه‌های مستقل ثبت‌شده در کاتالوگ: پنج منبع زیر به پرونده و نسخهٔ همان اثر در کتابخانه پیوند می‌شوند.",
+      "items": [
+        {
+          "name": "گنجور",
+          "url": "https://ganjoor.net/",
+          "role": "منبع اصلی متن شعرها و اطلاعات آثار پیکرهٔ کتابخانه.",
+          "status": "منبع فعال"
+        },
+        {
+          "name": "مخزن دادهٔ گنجور (ganjoor-data)",
+          "url": "https://github.com/ganjoor/ganjoor-data",
+          "role": "مخزن snapshot دادهٔ خام گنجور؛ snapshot تثبیت‌شدهٔ پروژه با commit برابر 34f4ab3e463903f9399d7ca208b9333911389f94 نگهداری می‌شود.",
+          "status": "منبع داده"
+        },
+        {
+          "name": "OpenITI 2025.1.9",
+          "url": "https://doi.org/10.5281/zenodo.17767721",
+          "role": "فرادادهٔ کتاب‌شناختی برای ممیزی آثار و نسخه‌ها؛ آرشیو کامل چندگیگابایتی دریافت نشده است.",
+          "status": "فقط فراداده"
+        },
+        {
+          "name": "مخزن انتشار OpenITI",
+          "url": "https://github.com/OpenITI/RELEASE",
+          "role": "مرجع انتشار و فرادادهٔ نسخهٔ 2025.1.9.",
+          "status": "مرجع"
+        }
+      ]
+    },
+    {
+      "title": "عروض، وزن، قافیه و شعرهای مشابه",
+      "note": "موتور محلی ghazal-nlp وزن را تحلیل می‌کند؛ تشخیص قافیه و شعر مشابه در خواننده از API رسمی گنجور پاسخ می‌گیرد. واژه‌نامهٔ وزنی ghazal-nlp از برچسب‌های ویراستاری‌شدهٔ گنجور مشتق شده و بنابراین این پیکربندی کاملاً بدون‌نظارت نیست.",
+      "items": [
+        {
+          "name": "ghazal-nlp / aruz",
+          "url": "https://github.com/ghazalai/ghazal-nlp",
+          "role": "موتور محلی تشخیص وزن عروضی؛ نسخهٔ 0.13.0 و upstream commit برابر 519966491b4b77ff41dbe850f7d7ff04e40e5efd در پروژه pin شده است. کد و واژه‌نامهٔ وزنی برای تحلیل دیوان‌های مستقل اجرا شده و بخشی از نتایج وارد فیلتر وزن شده است.",
+          "status": "فعال در فیلتر وزن"
+        },
+        {
+          "name": "API رسمی گنجور",
+          "url": "https://api.ganjoor.net/index.html",
+          "role": "تشخیص قافیه با GET /api/ganjoor/poem/analysisrhyme/{id} و بازیابی شعرهای مشابه با GET /api/ganjoor/poems/similar در خوانندهٔ فعلی.",
+          "status": "فعال در خواننده"
+        }
+      ]
+    },
+    {
+      "title": "پردازش زبان فارسی و مدل‌های NLP",
+      "note": "Stanza تنها مورد این گروه است که در API محلی میز پژوهش به‌کار می‌رود. Hazm، DadmaTools، Phazel، Rishe و Noql در آزمایش‌ها و مقایسه‌ها حضور داشته‌اند؛ نتایج آزمایشی به‌معنای دقت تأییدشده روی شعر کلاسیک یا ادغام در سایت نیست.",
+      "items": [
+        {
+          "name": "Stanza",
+          "url": "https://github.com/stanfordnlp/stanza",
+          "role": "موتور پایهٔ تحلیل فارسی در API محلی؛ توکن‌سازی، POS، lemma و dependency با مدل PerDT؛ نسخهٔ 1.15.0. در نمونهٔ بنچمارک ۳۶۰ بیت، برای هر ۳۶۰ رکورد خروجی تولید شد؛ این پوشش اجرا به‌معنای صحت Gold انسانی نیست.",
+          "status": "فعال در میز پژوهش"
+        },
+        {
+          "name": "مستندات Stanza",
+          "url": "https://stanfordnlp.github.io/stanza/",
+          "role": "راهنمای pipeline، پیکربندی و مدل‌های Stanza.",
+          "status": "راهنما"
+        },
+        {
+          "name": "Hazm",
+          "url": "https://github.com/roshan-research/hazm",
+          "role": "پردازش و نرمال‌سازی فارسی؛ نسخهٔ 0.12.1 در بنچمارک مقایسه‌ای ۳۶۰ بیت اجرا شد؛ ۳۵۹ رکورد موفق و یک خطای parser ثبت شد؛ توافق POS آن با Stanza حدود ۷۹٫۴٪ گزارش شده است.",
+          "status": "آزمایش‌شده"
+        },
+        {
+          "name": "DadmaTools",
+          "url": "https://github.com/Dadmatech/DadmaTools",
+          "role": "بستهٔ NLP فارسی؛ نسخهٔ 2.3.6 نصب و import اولیه انجام شد، اما اجرای کامل به‌دلیل تکمیل‌نشدن دریافت وزن مدل پایه انجام نشد.",
+          "status": "آزمایش ناقص"
+        },
+        {
+          "name": "XLM-RoBERTa Base",
+          "url": "https://huggingface.co/FacebookAI/xlm-roberta-base",
+          "role": "مدل پایهٔ موردنیاز برای اجرای کامل DadmaTools؛ دریافت قبلی آن کامل نشد. مدل مستقل Sangin نیز بر پایهٔ XLM-RoBERTa fine-tune شده، اما وزن مدل fine-tuned آن جداگانه و ناقص است.",
+          "status": "وابستگی ناقص DadmaTools؛ پایهٔ معماری Sangin"
+        },
+        {
+          "name": "Phazel fa_dep_news_sm",
+          "url": "https://huggingface.co/Phazel/fa_dep_news_sm",
+          "role": "مدل spaCy فارسی برای POS، ویژگی‌های صرفی، lemma و dependency؛ نسخهٔ مدل 3.8.0 نصب و روی نمونه‌های شعر ارزیابی شد. مدل بر دادهٔ PerDT/news آموزش دیده و خروجی آن برای شعر کلاسیک باید بازبینی شود.",
+          "status": "آزمایشی"
+        },
+        {
+          "name": "مخزن spaCy Persian / Phazel",
+          "url": "https://github.com/Fazel94/spacy-persian",
+          "role": "کد آموزش و ساخت pipelineهای فارسی، از جمله fa_dep_news_sm.",
+          "status": "مرجع مدل"
+        },
+        {
+          "name": "Rishe (ریشه)",
+          "url": "https://github.com/MahdiAlikhah/rishe",
+          "role": "ابزار NLP فارسی؛ نسخهٔ 0.11.0 و بستهٔ pos-compact نصب و smoke-test شد؛ خطاهای برچسب‌گذاری مشاهده شد و به موتور فعال سایت وصل نشد.",
+          "status": "آزمایش‌شده، نه فعال"
+        },
+        {
+          "name": "Noql",
+          "url": "https://huggingface.co/shekar-ai/Noql",
+          "role": "مدل embedding فارسی؛ snapshot با revision برابر 59f459b443132eb51d967e5436068a510c60281c دریافت و روی ۳۶۰ بیت و ۳۶ پرسش به‌صورت CPU smoke-test شد؛ qrels انسانی وجود ندارد، بنابراین دقت یا برتری بازیابی ادعا نمی‌شود و مدل به جستجوی سایت متصل نیست.",
+          "status": "آزمایش برداری"
+        },
+        {
+          "name": "PyTorch",
+          "url": "https://pytorch.org/",
+          "role": "backend اجرای مدل‌های Noql و محیط آماده‌سازی Sangin؛ نسخهٔ ثبت‌شده برای Noql برابر 2.9.1+cpu و نسخهٔ محیط جداگانهٔ Sangin برابر 2.15.0 است.",
+          "status": "فعال در آزمایش Noql؛ آماده‌سازی Sangin"
+        },
+        {
+          "name": "Hugging Face Transformers",
+          "url": "https://huggingface.co/docs/transformers/",
+          "role": "بارگذاری tokenizer و مدل Noql با AutoTokenizer/AutoModel؛ نسخهٔ ثبت‌شدهٔ محیط Noql برابر 4.57.6 و محیط جداگانهٔ Sangin برابر 5.23.0 است.",
+          "status": "وابستگی آزمایش‌های Noql و Sangin"
+        },
+        {
+          "name": "Hugging Face Hub",
+          "url": "https://huggingface.co/docs/huggingface_hub/",
+          "role": "دریافت و نگهداری snapshot مدل با revision ثابت.",
+          "status": "وابستگی آزمایش"
+        },
+        {
+          "name": "Safetensors",
+          "url": "https://huggingface.co/docs/safetensors/",
+          "role": "قالب وزن مدل Noql که در runner محلی بارگذاری شده است.",
+          "status": "وابستگی آزمایش"
+        },
+        {
+          "name": "Universal Dependencies — PerDT",
+          "url": "https://github.com/UniversalDependencies/UD_Persian-PerDT",
+          "role": "درخت‌بانک فارسیِ مورد استفاده در مدل‌های فارسی Stanza و Phazel؛ دامنهٔ دادهٔ آن لزوماً معادل شعر کلاسیک نیست.",
+          "status": "منبع آموزش مدل"
+        },
+        {
+          "name": "BM25",
+          "url": null,
+          "role": "خط مبنای بازیابی واژگانی در مقایسهٔ جستجوی برداری Noql؛ برای ساخت pool داوری در کنار نتایج Noql استفاده شد.",
+          "status": "baseline آزمایشی"
+        },
+        {
+          "name": "spaCy",
+          "url": "https://spacy.io/",
+          "role": "کتابخانهٔ اجرای pipelineهای زبانی؛ در run_phazel.py برای بارگذاری و ارزیابی مدل فارسی fa_dep_news_sm استفاده شده است.",
+          "status": "آزمایش‌شده با Phazel"
+        },
+        {
+          "name": "Sangin — مخزن کد",
+          "url": "https://github.com/theodore-s-beers/sangin",
+          "role": "مخزن اصلی کد و آموزش مدل تشخیص وزن عروضی؛ پروژهٔ جان‌پرور اسکریپت resumable برای پیش‌بینی خط‌به‌خط و اجماع شعر/صفحه دارد.",
+          "status": "آماده‌سازی محلی؛ اجرا نشده"
+        },
+        {
+          "name": "Sangin — مدل xlm-roberta-persian-meter",
+          "url": "https://huggingface.co/katomyomachia/xlm-roberta-persian-meter",
+          "role": "مدل طبقه‌بندی وزن عروضی هر مصراع/نیم‌مصراع، ریزتنظیم‌شده از XLM-RoBERTa. فایل config و tokenizer موجود است؛ وزن کامل model.safetensors با اندازهٔ مورد انتظار ۱٬۱۱۲٬۳۰۶٬۵۱۶ بایت هنوز کامل نیست و فقط فایل ناقص ۳۳۵٬۴۱۸٬۶۹۴ بایتی در cache مانده؛ بنابراین inference و تولید خروجی انجام نشده است.",
+          "status": "وزن ناقص؛ اجرا نشده"
+        },
+        {
+          "name": "پیکرهٔ بنچمارک classical-persian-poetry-nlp-benchmark 0.1.0",
+          "url": null,
+          "role": "مجموعهٔ آزمایش داخلی ساخته‌شده از snapshot پیکرهٔ گنجور؛ ۳۶۰ بیت کامل، ۶ شاعر (حافظ، خیام، فردوسی، مولوی، سعدی و عطار)، ۶۰ بیت از هر شاعر با نمونه‌گیری قطعی و seed برابر 20261106. قالب Gold و راهنمای برچسب‌گذاری ساخته شده اما برچسب انسانی وارد نشده است؛ بنابراین مجموعه Gold ارزیابی‌شده نیست.",
+          "status": "پیکرهٔ بنچمارک داخلی؛ بدون برچسب Gold انسانی"
+        }
+      ]
+    },
+    {
+      "title": "واژه‌نامه‌ها و منابع معناشناختی",
+      "note": "اسکریپت scripts/build_external_lexicons.py منشأ هر دو داده را در مخزن MansourM/persian-to-persian-dictionary ثبت می‌کند. فایل فرهنگ معین از مسیر moein/dictionary.csv (همراه فایل‌های SQL و واژگان) و دادهٔ مترادف/متضاد از مسیر moteradef-motezad/dictionary.txt و dictionary-words-only.txt وارد شده است؛ انتساب ثبت‌شده: سیدمنصور میربهبهانی. مخزن با GPL-2.0 علامت‌گذاری شده، اما مجوز کد را نباید بدون بررسی حقوقی به‌طور خودکار مجوز مستقل متن فرهنگ‌ها فرض کرد؛ شرایط بازنشر عمومی دادهٔ واژگانی باید جداگانه بررسی شود.",
+      "items": [
+        {
+          "name": "Persian WordNet در OMW",
+          "url": "https://github.com/omwn/omw-data/blob/main/wns/fas/wn-data-fas.tab",
+          "role": "منبع synsetهای فارسی؛ ۷٬۴۷۵ گروه معنایی در نمایهٔ ترکیبی پروژه وارد شده است.",
+          "status": "فعال در فرهنگ واژگانی"
+        },
+        {
+          "name": "فهرست نسخه‌های OMW",
+          "url": "https://github.com/omwn/omw-data/blob/main/index.toml",
+          "role": "فهرست نسخه‌ها و اطلاعات بستهٔ زبان فارسی.",
+          "status": "مرجع"
+        },
+        {
+          "name": "FarsNet 3.0",
+          "url": "https://huggingface.co/datasets/sbunlp/Farsnet",
+          "role": "پایگاه واژگانی فارسی شامل sense، synset، تعریف، مثال و رابطهٔ متضاد؛ نسخهٔ محلی 42,114 synset قابل نمایه‌سازی دارد و در واژگان ترکیبی پروژه ادغام شده است.",
+          "status": "فعال در فرهنگ واژگانی"
+        },
+        {
+          "name": "فرهنگ معین",
+          "url": "https://github.com/MansourM/persian-to-persian-dictionary/blob/main/moein/dictionary.csv",
+          "role": "از مخزن عمومی MansourM/persian-to-persian-dictionary؛ فایل dictionary.csv به‌همراه نسخهٔ SQL و واژه‌فهرست در ساخت فرهنگ واژگانی پروژه پردازش شده است. انتساب مخزن: سیدمنصور میربهبهانی.",
+          "status": "واردشده به فرهنگ واژگانی؛ بررسی مجوز متن برای بازنشر"
+        },
+        {
+          "name": "دادهٔ مترادف و متضاد منصور",
+          "url": "https://github.com/MansourM/persian-to-persian-dictionary/blob/main/moteradef-motezad/dictionary.txt",
+          "role": "از فایل dictionary.txt و dictionary-words-only.txt در مخزن MansourM/persian-to-persian-dictionary؛ برای استخراج روابط مترادف/متضاد و واژه‌فهرست نمایه استفاده شده است. انتساب مخزن: سیدمنصور میربهبهانی.",
+          "status": "واردشده به روابط واژگانی؛ بررسی مجوز متن برای بازنشر"
+        },
+        {
+          "name": "فرهنگ جامع واژگان مترادف و متضاد زبان فارسی",
+          "url": "https://www.ketabnak.com/book/52211/%D9%81%D8%B1%D9%87%D9%86%DA%AF-%D8%AC%D8%A7%D9%85%D8%B9-%D9%88%D8%A7%DA%98%DA%AF%D8%A7%D9%86-%D9%85%D8%AA%D8%B1%D8%A7%D8%AF%D9%81-%D9%88-%D9%85%D8%AA%D8%B6%D8%A7%D8%AF-%D8%B2%D8%A8%D8%A7%D9%86-%D9%81%D8%A7%D8%B1%D8%B3%DB%8C?gocom=440493",
+          "role": "مدخل کتاب‌شناختی اثر فرج‌الله خداپرستی؛ مرجع کتابی مرتبط است، نه اثبات منشأ دقیق فایل منصور.",
+          "status": "مرجع کتابی"
+        }
+      ]
+    },
+    {
+      "title": "OCR و پردازش سند",
+      "note": "PaddleOCR برای OCR فارسی به‌کار رفته است؛ PyMuPDF، Pillow و NumPy در زنجیرهٔ رندر/آماده‌سازی تصویر استفاده می‌شوند. امتیاز OCR یا تأیید شمارهٔ صفحه، معادل صحت علمی متن نیست.",
+      "items": [
+        {
+          "name": "PaddleOCR 3.7.0 / PP-OCRv5 فارسی",
+          "url": "https://github.com/PaddlePaddle/PaddleOCR",
+          "role": "OCR فارسی کل PDF فرهنگ مصدری: ۳۴۶ صفحه با زبان fa، CPU و وضوح ۱۴۰ DPI پردازش شد و ۳۴۶ رکورد صفحه‌ای تولید شد. متن خام/نرمال‌شده و امتیاز OCR نگهداری شده است؛ این امتیاز دقت زبان‌شناختی یا تأیید انسانی نیست.",
+          "status": "استفاده‌شده؛ کل ۳۴۶ صفحه پردازش شد"
+        },
+        {
+          "name": "PaddlePaddle",
+          "url": "https://www.paddlepaddle.org.cn/",
+          "role": "چارچوب اجرایی CPU برای PaddleOCR.",
+          "status": "وابستگی OCR"
+        },
+        {
+          "name": "PyMuPDF",
+          "url": "https://pymupdf.readthedocs.io/en/latest/",
+          "role": "بازکردن PDF و رندر صفحه‌ها به تصویر پیش از OCR.",
+          "status": "استفاده‌شده"
+        },
+        {
+          "name": "Pillow",
+          "url": "https://pillow.readthedocs.io/en/stable/",
+          "role": "خواندن و آماده‌سازی تصویر صفحه برای OCR.",
+          "status": "استفاده‌شده"
+        },
+        {
+          "name": "NumPy",
+          "url": "https://numpy.org/doc/",
+          "role": "تبدیل تصویر به آرایه برای ورودی PaddleOCR.",
+          "status": "استفاده‌شده"
+        }
+      ]
+    },
+    {
+      "title": "کتاب‌های مرجع دستور زبان و موتور داخلی",
+      "note": "نسخه‌های PDF/OCR منابع در آرشیو پژوهشی محلی پروژه نگهداری می‌شوند؛ برای کتاب‌هایی که صفحهٔ ناشر یا پیوند عمومی قابل‌اتکا در شناسنامه ثبت نشده، لینک ساختگی ارائه نشده است.",
+      "items": [
+        {
+          "name": "محمد روایی و جهانگیر معصومی کیوی — دستور زبان فارسی",
+          "url": null,
+          "role": "منبع قواعد صرفی و تمرین‌های تجزیه و ترکیب شعر؛ ۱۰۰ تمرین از آن استخراج و با صفحهٔ پاسخ‌نامه هم‌تراز شده است.",
+          "status": "استفاده‌شده"
+        },
+        {
+          "name": "خلیل خطیب‌رهبر — دستور زبان فارسی برای پژوهش دانشجویان و ادب‌دوستان",
+          "url": null,
+          "role": "منبع بررسی گروه‌های متممی، چندنقشی بودن واژه‌ها و ساختارهای نحوی.",
+          "status": "استفاده‌شده"
+        },
+        {
+          "name": "پرویز ناتل‌خانلری — دستور زبان فارسی",
+          "url": null,
+          "role": "شواهد کتاب‌محور برای نامزدهای صرفی و نحوی در فازهای ۷۸ و ۷۹.",
+          "status": "استفاده‌شده"
+        },
+        {
+          "name": "محمد معین — مبحث اضافه",
+          "url": null,
+          "role": "منبع پژوهشی دربارهٔ ساخت اضافه؛ به‌دلیل محدودیت OCR به‌عنوان قاعدهٔ اجرایی قطعی وارد نشده است.",
+          "status": "پژوهشی"
+        },
+        {
+          "name": "فرهنگ مصدری؛ مصدرهای فارسی و مشتقات آن (عنوان/پدیدآور نامزد)",
+          "url": null,
+          "role": "PDF تصویرمحور ۳۴۶ صفحه‌ای؛ عنوان و نام پرویز صالحی بختیار از روی OCR صفحات آغازین استخراج شده و هنوز تأیید کتاب‌شناختی مستقل نشده است. تمام صفحات OCR شده‌اند و نامزدهای مدخل در بستهٔ staging هستند؛ اختلاف شمار ۳۱۵/۳۴۲/۳۴۰ حل نشده، بازبینی انسانی و احراز حق نشر لازم است.",
+          "status": "OCR کامل؛ خروجی مرحله‌ای؛ وارد جستجوی زنده نشده"
+        }
+      ]
+    },
+    {
+      "title": "خط لوله‌ها و ابزارهای اختصاصی ادبیات جان‌پرور",
+      "note": "این موارد کدهای اختصاصی داخل همین پروژه‌اند و مخزن عمومی مستقلی ندارند؛ نام فایل‌های اصلی برای قابلیت ردیابی درج شده است.",
+      "items": [
+        {
+          "name": "خط لولهٔ ورود منابع مستقل EPUB/DOCX",
+          "url": null,
+          "role": "scripts/import_curated_epub_poems.py، build_curated_poem_research_shard.py و build_curated_research_shards.py؛ واردسازی متن، حفظ مرز شعر/نسخه و ساخت shard پژوهشی بدون دست‌کاری متن مبدأ.",
+          "status": "ابزار داخلی فعال برای دریافت منابع"
+        },
+        {
+          "name": "سازندهٔ کاتالوگ شاعران، آثار و نسخه‌ها",
+          "url": null,
+          "role": "scripts/build_curated_library_registry.py، build_site_catalog.py، build_curated_poet_profiles.py و build_reader_data.py؛ تولید کاتالوگ سایت، شناسهٔ شاعر/اثر/نسخه و دادهٔ خواننده.",
+          "status": "ابزار داخلی فعال"
+        },
+        {
+          "name": "سازندهٔ نمایهٔ جستجو و فیلترهای میز پژوهش",
+          "url": null,
+          "role": "scripts/build_research_index.py، build_research_facets.py، rebuild_compound_aware_research_index.py و rebuild_section_metre_research.py؛ ساخت نمایهٔ متنی و facetهای سبک، قالب، قرن و وزن.",
+          "status": "ابزار داخلی فعال"
+        },
+        {
+          "name": "کاتالوگ محلی وزن‌های گنجور",
+          "url": null,
+          "role": "scripts/ganjoor_metre_catalog.py، merge_curated_aruz_annotations.py و enrich_existing_research_metre_metadata.py؛ نرمال‌سازی برچسب‌های عروضی گنجور و آماده‌سازی فیلتر وزن.",
+          "status": "ابزار داخلی فعال"
+        },
+        {
+          "name": "سازندهٔ فرهنگ‌های واژگانی و تحلیل هم‌معنی",
+          "url": null,
+          "role": "scripts/build_external_lexicons.py، build_lexical_analytics.py و build_synonym_lexicon.py؛ واردسازی منابع واژگانی، ساخت رابطه‌ها و نمایهٔ تحلیل واژه.",
+          "status": "ابزار داخلی فعال"
+        },
+        {
+          "name": "موتور قواعد صرفی و نحوی جان‌پرور",
+          "url": null,
+          "role": "scripts/persian_grammar_rules.py، janparvar_morphology_engine.py و janparvar_syntax_engine.py؛ قواعد و نامزدهای صرفی/نحوی برای پژوهش. نسخه‌های ثبت‌شدهٔ موتور صرفی 0.3.0 و موتور نحوی 0.3.2 هستند؛ در کارت عمومی فعلی خروجی پایهٔ Stanza نمایش داده می‌شود و این موتور به‌عنوان تحلیل قطعی یا Gold معرفی نمی‌شود.",
+          "status": "موتور پژوهشی داخلی؛ نه موتور پیش‌فرض رابط عمومی"
+        },
+        {
+          "name": "خط لولهٔ OCR و استخراج فرهنگ مصدری",
+          "url": null,
+          "role": "scripts/ocr_farhang_342_worker.py، parse_farhang_342_ocr_pages.py، prepare_verb_source_342.py و build_farhang_342_engine_lexicon.py؛ پردازش ۳۴۶ صفحه با OCR و ساخت نامزدهای واژگانی/صرفی. بستهٔ خروجی مرحله‌ای است و فعال‌سازی زنده به بازبینی انسانی و احراز حقوق منبع وابسته است.",
+          "status": "خروجی مرحله‌ای؛ هنوز وارد جستجوی زنده نشده"
+        }
+      ]
+    },
+    {
+      "title": "زیرساخت اجرا، آزمون و قلم‌ها",
+      "note": "React، Vite و OpenSearch در اسناد معماری به‌عنوان گزینه/معماری هدف آمده‌اند، نه اجزای تأییدشدهٔ نسخهٔ اجرایی فعلی؛ به همین دلیل در فهرست ابزارهای استفاده‌شده قرار نگرفته‌اند.",
+      "items": [
+        {
+          "name": "Python 3.12.10",
+          "url": "https://www.python.org/",
+          "role": "محیط اجرای اسکریپت‌های ساخت پیکره، نمایه‌ها، موتورهای پژوهش و API محلی.",
+          "status": "زیرساخت"
+        },
+        {
+          "name": "Node.js 24.22.0",
+          "url": "https://nodejs.org/",
+          "role": "اجرای ابزارهای ساخت، بررسی JavaScript و آزمون‌های مرورگر.",
+          "status": "زیرساخت"
+        },
+        {
+          "name": "FastAPI 0.163.1",
+          "url": "https://fastapi.tiangolo.com/",
+          "role": "چارچوب API محلی حساب و کتابخانهٔ خصوصی.",
+          "status": "زیرساخت فعال"
+        },
+        {
+          "name": "SQLAlchemy 2.1.8",
+          "url": "https://www.sqlalchemy.org/",
+          "role": "مدل‌سازی و دسترسی داده در API محلی.",
+          "status": "زیرساخت فعال"
+        },
+        {
+          "name": "Alembic 1.20.1",
+          "url": "https://alembic.sqlalchemy.org/",
+          "role": "مدیریت نسخه‌های تغییر ساختار پایگاه داده.",
+          "status": "زیرساخت"
+        },
+        {
+          "name": "Puppeteer",
+          "url": "https://pptr.dev/",
+          "role": "آزمون end-to-end در Chrome headless، شامل بررسی دسکتاپ و موبایل.",
+          "status": "آزمون"
+        },
+        {
+          "name": "Google Chrome",
+          "url": "https://www.google.com/chrome/",
+          "role": "مرورگر واقعی مورد استفاده در آزمون‌های خودکار رابط.",
+          "status": "آزمون"
+        },
+        {
+          "name": "Git 2.39.1",
+          "url": "https://git-scm.com/",
+          "role": "دریافت و ممیزی مخزن دادهٔ بالادستی گنجور.",
+          "status": "زیرساخت"
+        },
+        {
+          "name": "Vazirmatn",
+          "url": "https://github.com/rastikerdar/vazirmatn",
+          "role": "فونت اصلی رابط فارسی؛ فایل فونت و مجوز OFL در پروژه نگهداری می‌شود.",
+          "status": "دارایی رابط"
+        },
+        {
+          "name": "Noto Naskh Arabic",
+          "url": "https://fonts.google.com/noto/specimen/Noto+Naskh+Arabic",
+          "role": "فونت همراه برای نمایش متن فارسی/عربی.",
+          "status": "دارایی رابط"
+        },
+        {
+          "name": "Noto Nastaliq Urdu",
+          "url": "https://fonts.google.com/noto/specimen/Noto+Nastaliq+Urdu",
+          "role": "فونت نستعلیق همراه برای نمایش ادبیات فارسی.",
+          "status": "دارایی رابط"
+        },
+        {
+          "name": "Uvicorn 0.54.0",
+          "url": "https://www.uvicorn.org/",
+          "role": "سرور ASGI که با فرمان python -m uvicorn community_api.main:app سرویس FastAPI را روی پورت محلی 8780 اجرا می‌کند.",
+          "status": "فعال در API محلی"
+        },
+        {
+          "name": "Pydantic 2.14.3",
+          "url": "https://docs.pydantic.dev/",
+          "role": "اعتبارسنجی ساختار درخواست‌ها، پاسخ‌ها و schemaهای API جامعه.",
+          "status": "فعال در API"
+        },
+        {
+          "name": "pydantic-settings 2.16.3",
+          "url": "https://docs.pydantic.dev/latest/concepts/pydantic_settings/",
+          "role": "بارگذاری و اعتبارسنجی تنظیمات محیطی Community API از جمله تنظیمات فایل .env.community.",
+          "status": "فعال در API"
+        },
+        {
+          "name": "Argon2-CFFI 25.1.0",
+          "url": "https://argon2-cffi.readthedocs.io/en/stable/",
+          "role": "هش امن گذرواژه‌های حساب کاربری با PasswordHasher و پارامترهای Argon2.",
+          "status": "فعال در امنیت حساب"
+        },
+        {
+          "name": "Cryptography 50.0.2",
+          "url": "https://cryptography.io/en/latest/",
+          "role": "رمزنگاری داده‌های خصوصی با AES-GCM و کنترل اصالت داده؛ برای ایمیل و یادداشت‌های خصوصی.",
+          "status": "فعال در حفاظت داده"
+        },
+        {
+          "name": "SQLite",
+          "url": "https://sqlite.org/docs.html",
+          "role": "پایگاه دادهٔ فایل‌محور محیط توسعه؛ schema محلی Community API در SQLite ساخته می‌شود.",
+          "status": "فعال در توسعهٔ محلی"
+        },
+        {
+          "name": "PostgreSQL",
+          "url": "https://www.postgresql.org/docs/",
+          "role": "پایگاه دادهٔ هدف برای استقرار تولید؛ محیط فعلی محلی هنوز به سرور PostgreSQL وصل نشده است.",
+          "status": "هدف استقرار؛ نه runtime محلی"
+        },
+        {
+          "name": "Psycopg 3.3.9",
+          "url": "https://www.psycopg.org/psycopg3/",
+          "role": "درایور PostgreSQL که در requirements.lock ثبت شده و برای اتصال محیط تولید پیش‌بینی شده است.",
+          "status": "وابستگی محیط تولید؛ اتصال واقعی برقرار نشده"
+        },
+        {
+          "name": "Email-Validator 2.4.0",
+          "url": "https://github.com/JoshData/python-email-validator",
+          "role": "اعتبارسنجی نشانی ایمیل در schemaهای Pydantic و فیلد EmailStr.",
+          "status": "فعال در اعتبارسنجی ثبت‌نام"
+        },
+        {
+          "name": "HTTPX 0.28.1",
+          "url": "https://www.python-httpx.org/",
+          "role": "کلاینت HTTP مورد استفادهٔ ابزار آزمون FastAPI TestClient و آزمون‌های API.",
+          "status": "وابستگی آزمون API"
+        },
+        {
+          "name": "pytest 9.2.0",
+          "url": "https://docs.pytest.org/en/stable/",
+          "role": "چارچوب اجرای آزمون‌های واحد و API پایتون؛ برای آزمون‌های رگرسیون پروژه استفاده می‌شود.",
+          "status": "آزمون فعال"
+        },
+        {
+          "name": "jsonschema",
+          "url": "https://python-jsonschema.readthedocs.io/en/stable/",
+          "role": "اعتبارسنجی schema بسته‌های JSON استخراج‌شده، از جمله بستهٔ آزمایشی فرهنگ مصدری؛ نسخه در محیط اجرایی گزارش مربوطه تثبیت نشده است.",
+          "status": "اعتبارسنجی داده"
+        },
+        {
+          "name": "Python smtplib / SMTP",
+          "url": "https://docs.python.org/3/library/smtplib.html",
+          "role": "mailer.py با smtplib پیام‌های تأیید و بازیابی را در دو قالب متنی و HTML و از راه STARTTLS یا TLS ضمنی می‌فرستد؛ کد آماده است، اما SMTP host/sender هنوز تنظیم نشده و ایمیل واقعی ارسال نشده است.",
+          "status": "پیاده‌سازی شده؛ ارائه‌دهندهٔ SMTP پیکربندی نشده"
+        }
+      ]
+    },
+    {
+      "title": "ابزارهای محیط توسعه و نگهداری",
+      "note": "این ابزارها در ویرایش یا پشتیبانی روند توسعه به‌کار می‌روند، اما وابستگی اجرایی سایت یا API منتشرشده نیستند.",
+      "items": [
+        {
+          "name": "Visual Studio Code",
+          "url": "https://code.visualstudio.com/",
+          "role": "ویرایشگر و محیط بررسی فایل‌های کد پروژه در رایانهٔ توسعه.",
+          "status": "ابزار محیط توسعه"
+        },
+        {
+          "name": "Hermes Agent",
+          "url": "https://github.com/NousResearch/hermes-agent",
+          "role": "عامل هوش مصنوعی محلی برای کمک به کارهای توسعه و اتوماسیون؛ در runtime سایت یا API ادغام نشده است.",
+          "status": "ابزار کمکی توسعه؛ بیرون از محصول"
+        },
+        {
+          "name": "Windows PowerShell",
+          "url": "https://learn.microsoft.com/powershell/",
+          "role": "اجرای اسکریپت‌های راه‌اندازی و نگهداری محلی مانند run-local.ps1 و run-community-local.ps1.",
+          "status": "ابزار عملیاتی محیط توسعه"
+        }
+      ]
+    }
+  ]
+}
