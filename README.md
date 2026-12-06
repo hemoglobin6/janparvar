@@ -25,3 +25,8 @@
 ## کنترل پس از انتشار
 
 پس از اتصال مخزن، یک بار بارگذاری صفحهٔ اصلی، بازکردن مدخل شاعر، بارگذاری فایل خوانش .json.gz و بازکردن میز پژوهش را در محیط آنلاین بررسی کنید. سپس خطاهای Network و Console مرورگر را کنترل کنید.
+
+
+## Static search performance
+
+This release includes a versioned, source-commit-validated cache for 22 frequent unfiltered one-word AND queries under `data/full/search-cache/`. These queries use their precomputed top 5,000 results rather than fetching all poet shards. Filtered, multiword, phrase, proximity, poem-wide, semantic, and uncached searches continue to use the full static index. Poet shards are cached by immutable versioned URLs, requested with device-memory-aware concurrency, and only retained results receive KWIC formatting. No local-only API or persistent Node worker is required by Cloudflare Pages.
