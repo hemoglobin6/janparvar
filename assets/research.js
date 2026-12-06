@@ -3582,13 +3582,25 @@
       }
       lastBaseResults = results;
       let corpusCompanionStats = new Map();
+      const companionSearchSnapshot = lastSearch;
       if (!morphForms?.length) {
-        try {
-          corpusCompanionStats = await loadCompanionCorpusStats(queryTerms);
-        } catch (error) {
-          console.warn("companion statistics unavailable",error);
+        if (staticPrecomputedSearch) {
+          // Do not hold the already-computed result cards while a second,
+          // optional lexical-statistics request crosses the network.
+          lastCompanionSuggestions = collectCompanionSuggestions(lastBaseResults,queryTerms,corpusCompanionStats);
+          loadCompanionCorpusStats(queryTerms).then(stats => {
+            if (lastSearch !== companionSearchSnapshot) return;
+            lastCompanionSuggestions = collectCompanionSuggestions(lastBaseResults,queryTerms,stats);
+            renderCompanionSuggestions();
+          }).catch(error => console.warn("companion statistics unavailable",error));
+        } else {
+          try {
+            corpusCompanionStats = await loadCompanionCorpusStats(queryTerms);
+          } catch (error) {
+            console.warn("companion statistics unavailable",error);
+          }
+          lastCompanionSuggestions = collectCompanionSuggestions(lastBaseResults,queryTerms,corpusCompanionStats);
         }
-        lastCompanionSuggestions = collectCompanionSuggestions(lastBaseResults,queryTerms,corpusCompanionStats);
       } else {
         lastCompanionSuggestions = [];
       }
