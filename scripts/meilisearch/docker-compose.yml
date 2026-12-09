@@ -1,0 +1,19 @@
+services:
+  meilisearch:
+    image: getmeili/meilisearch:latest
+    container_name: janparvar-meilisearch
+    restart: unless-stopped
+    environment:
+      MEILI_ENV: production
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?Set a long random MEILI_MASTER_KEY in the host environment}
+      MEILI_DB_PATH: /meili_data
+      MEILI_HTTP_ADDR: 0.0.0.0:7700
+    volumes:
+      - meili_data:/meili_data
+    # Keep the engine private on the host. Expose it only through an HTTPS
+    # reverse proxy (for example Caddy or Nginx) with a valid certificate.
+    ports:
+      - "127.0.0.1:7700:7700"
+
+volumes:
+  meili_data:

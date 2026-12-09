@@ -1,0 +1,60 @@
+name: Build Meilisearch index
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "data/full/research-manifest.json"
+      - "data/full/research/*.json.gz"
+      - "data/full/research-facets.json.gz"
+      - "scripts/meilisearch/**"
+      - ".github/workflows/meilisearch-index.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: meilisearch-index
+  cancel-in-progress: false
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MEILI_HOST: ${{ secrets.MEILI_HOST }}
+      MEILI_ADMIN_API_KEY: ${{ secrets.MEILI_ADMIN_API_KEY }}
+      MEILI_INDEX_UID: ${{ secrets.MEILI_INDEX_UID }}
+    steps:
+      - name: Checkout published corpus
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Test Pages search function
+        run: node scripts/meilisearch/test_function.mjs
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test Persian corpus normalizer
+        run: python scripts/meilisearch/test_builder.py
+
+      - name: Validate source corpus
+        run: python scripts/meilisearch/build_index.py --validate-only
+
+      - name: Build and verify Meilisearch index
+        if: ${{ env.MEILI_HOST != '' && env.MEILI_ADMIN_API_KEY != '' }}
+        run: python scripts/meilisearch/build_index.py --push
+
+      - name: Report missing configuration
+        if: ${{ env.MEILI_HOST == '' || env.MEILI_ADMIN_API_KEY == '' }}
+        run: |
+          echo "::notice::Meilisearch indexing skipped. Configure MEILI_HOST and MEILI_ADMIN_API_KEY in repository Actions secrets, then run this workflow manually."

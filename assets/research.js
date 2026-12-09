@@ -4,6 +4,7 @@
   const app = document.getElementById("app");
   let manifestPromise = null;
   const shardCache = new Map();
+  let meiliUnavailableForSession = false;
   let lastResults = [];
   let lastBaseResults = [];
   let lastSearch = null;
@@ -591,6 +592,114 @@
     staticSearchCacheResults.set(normalizedTerm,data);
     while (staticSearchCacheResults.size > 4) staticSearchCacheResults.delete(staticSearchCacheResults.keys().next().value);
     return data;
+  }
+  async function searchMeilisearch(manifest, queryTerms, mode, filters, selectedStyles, selectedCenturies, selectedPoets) {
+    if (meiliUnavailableForSession || mode !== "and" || filters?.rhyme ||
+        selectedStyles.includes(UNASSIGNED_STYLE_FILTER) || new Set(queryTerms).size !== queryTerms.length) return null;
+    const started = performance.now();
+    let response;
+    try {
+      response = await fetch("./api/search", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        cache:"no-store",
+        body:JSON.stringify({
+          sourceCommit:manifest.sourceCommit,
+          queryTerms,
+          mode,
+          filters,
+          facetFilters:{
+            styles:selectedStyles,
+            centuries:selectedCenturies,
+            polities:selectedValues("polity"),
+            poets:selectedPoets
+          }
+        })
+      });
+    } catch (error) {
+      meiliUnavailableForSession = true;
+      console.warn("Meilisearch endpoint unavailable; using the static index.",error);
+      return null;
+    }
+    if (!response.ok) {
+      meiliUnavailableForSession = true;
+      console.info("Meilisearch is not ready (" + response.status + "); using the static index.");
+      return null;
+    }
+    let payload;
+    try { payload = await response.json(); }
+    catch (error) {
+      meiliUnavailableForSession = true;
+      console.warn("Invalid Meilisearch response; using the static index.",error);
+      return null;
+    }
+    if (!payload || payload.ok !== true || payload.sourceCommit !== manifest.sourceCommit ||
+        !Array.isArray(payload.hits)) {
+      meiliUnavailableForSession = true;
+      return null;
+    }
+    const querySet = new Set(queryTerms);
+    const results = payload.hits.map(hit => {
+      const text = String(hit.text || "");
+      const words = [...text.matchAll(/[\p{L}\p{N}]+/gu)];
+      const wordTokens = words.map(match => tokenize(match[0])[0] || "");
+      const matchedPositionSet = new Set();
+      for (let wordIndex = 0; wordIndex < wordTokens.length; wordIndex++) {
+        const token = wordTokens[wordIndex];
+        if (querySet.has(token)) matchedPositionSet.add(wordIndex);
+        // Highlight the visible components of joined Persian words split by ZWNJ.
+        let joined = "";
+        for (let end = wordIndex; end < Math.min(wordTokens.length,wordIndex+6); end++) {
+          joined += wordTokens[end];
+          if (end > wordIndex && querySet.has(joined)) {
+            for (let position = wordIndex; position <= end; position++) matchedPositionSet.add(position);
+          }
+          if (![...querySet].some(term => term.startsWith(joined))) break;
+        }
+      }
+      const matchedPositions = [...matchedPositionSet].sort((a,b)=>a-b);
+      const unitType = canonicalUnitKind(hit.unitType) || hit.unitType || "other";
+      return {
+        poetSlug:String(hit.poetSlug || ""),
+        poetName:String(hit.poetName || ""),
+        recordType:String(hit.recordType || ""),
+        readerMode:String(hit.readerMode || "poems"),
+        poemId:Number(hit.poemId || 0),
+        readerPoemId:Number(hit.readerPoemId || 0),
+        poemIndex:Number(hit.poemIndex || 0),
+        title:String(hit.title || ""),
+        fullTitle:String(hit.fullTitle || ""),
+        categoryId:Number(hit.categoryId || 0),
+        categoryPath:String(hit.categoryPath || ""),
+        format:String(hit.format || ""),
+        metre:String(hit.metre || ""),
+        rhyme:String(hit.rhyme || ""),
+        url:String(hit.url || ""),
+        sourcePath:String(hit.sourcePath || ""),
+        poemOrder:Number(hit.poemOrder || 0),
+        unitIndex:Number(hit.unitIndex || 0),
+        unitType,
+        text,
+        verseOrder:Number(hit.verseOrder || 0),
+        contextBefore:"",
+        contextAfter:"",
+        score:Number(hit._rankingScore || 0),
+        matchedGroupCount:queryTerms.length,
+        queryGroupCount:queryTerms.length,
+        proximitySpan:null,
+        orderedMatch:false,
+        matchedPositions,
+        snippet:makeKwic(text,matchedPositions,queryTerms,false)
+      };
+    });
+    return {
+      results,
+      totalMatches:Math.max(0,Number(payload.totalMatches) || 0),
+      sourceCount:Math.max(0,Number(payload.sourceCount) || new Set(results.map(row=>row.poetSlug)).size),
+      totalMatchesCapped:Boolean(payload.totalMatchesCapped),
+      processingTimeMs:Math.max(0,Number(payload.processingTimeMs) || 0),
+      requestTimeMs:Math.max(0,Number(payload.requestTimeMs) || (performance.now()-started))
+    };
   }
   const UNASSIGNED_STYLE_FILTER = "__style_unassigned__";
   const pickerDefinitions = [
@@ -3499,9 +3608,44 @@
         };
         localServerSearch = true;
       }
+      let meilisearchSearch = false;
+      if (!localServerSearch && !meiliUnavailableForSession && mode === "and" &&
+          !morphForms?.length && !morphPhraseForms.length && !filters.rhyme) {
+        status.textContent = "در حال جست‌وجو در نمایهٔ Meilisearch…";
+        try {
+          const meiliResult = await searchMeilisearch(
+            manifest,queryTerms,mode,filters,selectedStyles,selectedCenturies,selectedPoets
+          );
+          if (meiliResult) {
+            results = meiliResult.results;
+            totalMatches = meiliResult.totalMatches;
+            completed = meiliResult.sourceCount;
+            lastSearch.performance = {
+              engine:"meilisearch",
+              sourceCount:meiliResult.sourceCount,
+              searchOnlyMs:meiliResult.processingTimeMs,
+              loadAndSearchMs:meiliResult.requestTimeMs,
+              totalMatchesCapped:meiliResult.totalMatchesCapped
+            };
+            for (const row of results) {
+              const poemKey = row.poetSlug + ":" + row.poemId;
+              poemMatchKeys.add(poemKey);
+              if (row.recordType === "curated-edition" && row.readerMode === "pages") {
+                curatedPageMatchKeys.add(poemKey);
+              } else if (row.recordType === "curated-edition" && row.readerMode === "poems") {
+                curatedPoemMatchKeys.add(poemKey);
+              }
+            }
+            meilisearchSearch = true;
+          }
+        } catch (error) {
+          meiliUnavailableForSession = true;
+          console.warn("Meilisearch adapter failed; using the static index.",error);
+        }
+      }
       const hasSearchFilters = selectedStyles.length || selectedCenturies.length || selectedPoets.length ||
         filters.formats.length || filters.metres.length || filters.kinds.length || filters.categories.length || filters.rhyme;
-      if (!localServerSearch && !hasSearchFilters && !morphForms?.length && !morphPhraseForms.length &&
+      if (!localServerSearch && !meilisearchSearch && !hasSearchFilters && !morphForms?.length && !morphPhraseForms.length &&
           queryTerms.length === 1 && mode === "and") {
         status.textContent = "در حال بررسی نمایهٔ سریع واژه…";
         try {
@@ -3524,7 +3668,7 @@
           console.warn("Static precomputed search failed; using the full index.",error);
         }
       }
-      if (!localServerSearch && !staticPrecomputedSearch) {
+      if (!localServerSearch && !staticPrecomputedSearch && !meilisearchSearch) {
         const deviceMemoryGiB = typeof navigator !== "undefined" ? (Number(navigator.deviceMemory) || 4) : 4;
         const staticBatchSize = Math.max(2,Math.min(6,Math.floor(deviceMemoryGiB*0.75)));
         const batchSize = entries.length > 12 ? staticBatchSize : Math.max(1, entries.length);
@@ -3584,9 +3728,8 @@
       let corpusCompanionStats = new Map();
       const companionSearchSnapshot = lastSearch;
       if (!morphForms?.length) {
-        if (staticPrecomputedSearch) {
-          // Do not hold the already-computed result cards while a second,
-          // optional lexical-statistics request crosses the network.
+        if (staticPrecomputedSearch || meilisearchSearch) {
+          // Do not hold already-computed result cards while optional lexical statistics load.
           lastCompanionSuggestions = collectCompanionSuggestions(lastBaseResults,queryTerms,corpusCompanionStats);
           loadCompanionCorpusStats(queryTerms).then(stats => {
             if (lastSearch !== companionSearchSnapshot) return;
@@ -3615,10 +3758,19 @@
       if (ganjoorPoemMatches) sourceNotes.push(fa(ganjoorPoemMatches) + " شعر گنجور");
       if (curatedPoemMatchKeys.size) sourceNotes.push(fa(curatedPoemMatchKeys.size) + " شعر از نسخه‌های مستقل");
       if (curatedPageMatchKeys.size) sourceNotes.push(fa(curatedPageMatchKeys.size) + " صفحه از نسخه‌های مستقل");
-      const sourceSummary = sourceNotes.length ? " در " + sourceNotes.join(" و ") : "";
+      const sourceSummary = meilisearchSearch
+        ? (completed ? " در " + fa(completed) + " منبعِ دارای نتیجه" : "")
+        : (sourceNotes.length ? " در " + sourceNotes.join(" و ") : "");
+      const totalLabel = meilisearchSearch && lastSearch.performance?.totalMatchesCapped
+        ? "حداقل " + fa(totalMatches) + " واحد متن"
+        : fa(totalMatches) + " واحد متن";
+      const resultNotice = meilisearchSearch && lastSearch.performance?.totalMatchesCapped
+        ? "فقط " + fa(SEARCH_RESULT_LIMIT) + " نتیجهٔ نخست در این صفحه نگهداری شده است."
+        : (totalMatches > lastResults.length
+          ? "برای مرور نتایج، " + fa(SEARCH_RESULT_LIMIT) + " نتیجهٔ نخست نگهداری شده است."
+          : "همهٔ نتایج در دسترس‌اند.");
       status.innerHTML = (morphNotice ? "<span>"+morphNotice+"</span> " : "") +
-        "نتیجه: <b>" + fa(totalMatches) + " واحد متن</b>" + sourceSummary + ". " +
-        (totalMatches > lastResults.length ? "برای مرور نتایج، " + fa(SEARCH_RESULT_LIMIT) + " نتیجهٔ نخست نگهداری شده است." : "همهٔ نتایج در دسترس‌اند.");
+        "نتیجه: <b>" + totalLabel + "</b>" + sourceSummary + ". " + resultNotice;
       lastSearch.resultCount = totalMatches;
       lastSearch.filteredResultCount = lastResults.length;
       renderResultsPage();

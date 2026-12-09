@@ -1,34 +1,70 @@
-# ادبیات جان‌پرور | بستهٔ انتشار ایستا
+# ادبیات جان‌پرور | بستهٔ انتشار و جستجوی پژوهشی
 
 🌐 **[ورود به وب‌سایت زندهٔ ادبیات جان‌پرور](https://adabiyat-janparvar.pages.dev)**
 
-این پوشه نسخهٔ آمادهٔ میزبانی وب‌سایت «ادبیات جان‌پرور» است. پوشهٔ اصلی توسعه در مسیر site نگهداری می‌شود و این پوشه فقط نسخهٔ انتشار است.
+این مخزن نسخهٔ آمادهٔ میزبانی وب‌سایت «ادبیات جان‌پرور» است. پروژه روی Cloudflare Pages و از شاخهٔ main منتشر می‌شود؛ Build command خالی و Build output directory ریشهٔ مخزن است.
 
-## تنظیمات Cloudflare Pages
-
-- روش انتشار: اتصال GitHub (Git integration)
-- مخزن: hemoglobin6/janparvar
-- شاخهٔ انتشار: main
-- Framework preset: None
-- Build command: خالی (بدون فرایند build)
-- Build output directory: ریشهٔ مخزن (/ یا .)
-
-## داده‌ها
+## داده‌ها و دامنهٔ پیکره
 
 - کاتالوگ اصلی در data/catalog.json قرار دارد.
-- داده‌های بزرگ با قالب *.json.gz نگهداری می‌شوند و بارگذارهای سایت آن‌ها را با DecompressionStream باز می‌کنند.
-- فایل‌های Base64/GZIP با پسوند .txt از بستهٔ انتشار حذف شده‌اند: ۴۹۴ مورد کپیِ محتواییِ داده‌های فشرده بودند و ۴۷ مورد شاخص واژگانی قدیمی با sourceCommit ناسازگار داشتند. دادهٔ معتبر در فایل‌های .json.gz حفظ شده است.
-- کاتالوگ ۲۴۹ رکورد دارد؛ ۲۴۸ منبع در شاخص جست‌وجو حاضرند. رکورد کتاب‌شناختی «عطار تونی ـ لسان‌الغیب» متن منظومه را در این بسته بازنشر نمی‌کند و در جست‌وجوی شعر وارد نشده است.
+- کاتالوگ ۲۴۹ رکورد شاعر/منبع دارد.
+- manifest جستجوی کامل ۲۴۸ ورودی را فهرست می‌کند؛ اما شاخص عمومیِ قابل بازنشر شامل ۲۴۲ منبع تأییدشده و ۱٬۶۱۱٬۳۵۹ واحد متن است.
+- شش منبعِ مرحلهٔ آماده‌سازی (staging-only) و فاقد مجوز انتشار عمومی، از شاخص عمومی حذف می‌شوند. متن عطار تونی نیز در این گروه است؛ اطلاعات کتاب‌شناختی او جداگانه در کاتالوگ باقی می‌ماند.
+- فایل‌های فشردهٔ معتبر با پسوند .json.gz نگهداری می‌شوند و بارگذارهای سایت آن‌ها را با DecompressionStream باز می‌کنند.
 
-## محدودیت‌های میزبانی ایستا
+## معماری جستجو
 
-این بسته به‌تنهایی سرویس backend اجرا نمی‌کند. قابلیت‌هایی که به API، احراز هویت، حساب کاربری یا ذخیره‌سازی سمت سرور نیاز دارند، تا زمان اتصال سرویس مربوط فعال نخواهند بود. در تنظیمات فعلی، نشانی API تحلیل خالی است و مسیر هم‌مبدأ /api/v1 روی Pages پیاده‌سازی نشده است.
+جستجو دو مسیر دارد:
 
-## کنترل پس از انتشار
+1. Meilisearch برای جستجوی عادی AND در میز پژوهش، همراه با فیلترهای شاعر، قرن، سبک، قلمرو تاریخی، قالب، وزن، نوع متن و کتاب. شاخص شامل یک سند برای هر واحد متن است؛ نتیجه مستقیماً واحد متن و شناسهٔ منبع/شعر را برمی‌گرداند.
+2. موتور ایستای فعلی برای حالت‌های صرفی، عبارت دقیق، مجاورت، OR، جستجوی کل شعر، فیلتر قافیه و نیز مسیر جایگزین هنگام قطع یا پیکربندی‌نشدن Meilisearch.
 
-پس از اتصال مخزن، یک بار بارگذاری صفحهٔ اصلی، بازکردن مدخل شاعر، بارگذاری فایل خوانش .json.gz و بازکردن میز پژوهش را در محیط آنلاین بررسی کنید. سپس خطاهای Network و Console مرورگر را کنترل کنید.
+کش ازپیش‌محاسبه‌شدهٔ ۲۲ واژهٔ پرتکرار و بهینه‌سازی‌های قبلی حفظ شده‌اند. Meilisearch فقط زمانی پاسخ می‌دهد که نشانگر آمادگی شاخص با sourceCommit پیکرهٔ منتشرشده برابر باشد؛ هنگام بازسازی شاخص این نشانگر برداشته می‌شود تا هیچ شاخص نیمه‌کاره‌ای عرضه نشود.
 
+### سرویس API در Cloudflare Pages
 
-## Static search performance
+- تابع functions/api/search.js مسیر /api/search را پیاده‌سازی می‌کند.
+- _routes.json اجرای Function را به همین مسیر محدود می‌کند؛ فایل‌های ایستای سایت همچنان از مسیر CDN سرو می‌شوند.
+- اگر متغیرهای Meilisearch تنظیم نشده باشند یا سرویس آماده نباشد، میز پژوهش به موتور ایستای فعلی برمی‌گردد.
 
-This release includes a versioned, source-commit-validated cache for 22 frequent unfiltered one-word AND queries under `data/full/search-cache/`. These queries use their precomputed top 5,000 results rather than fetching all poet shards. Filtered, multiword, phrase, proximity, poem-wide, semantic, and uncached searches continue to use the full static index. Poet shards are cached by immutable versioned URLs, requested with device-memory-aware concurrency, and only retained results receive KWIC formatting. No local-only API or persistent Node worker is required by Cloudflare Pages.
+### راه‌اندازی Meilisearch
+
+Meilisearch باید روی یک سرویس جداگانه و همیشه‌روشن اجرا شود؛ Cloudflare Pages میزبان فایل و Function است و خودِ موتور Meilisearch را اجرا نمی‌کند.
+
+راه‌انداز نمونهٔ Docker در scripts/meilisearch/docker-compose.yml قرار دارد. دادهٔ موتور در volume پایدار نگهداری می‌شود و پورت ۷۷۰۰ فقط روی loopback میزبان bind شده است. برای دسترسی از Cloudflare Pages، آن را پشت reverse proxy با HTTPS و دامنهٔ معتبر قرار دهید؛ پورت خام Meilisearch را مستقیماً به اینترنت باز نکنید.
+
+در Cloudflare Pages → Settings → Variables and Secrets، این مقادیر را برای Production تنظیم کنید:
+
+- MEILI_HOST: نشانی HTTPS سرویس Meilisearch، بدون اسلش انتهایی.
+- MEILI_SEARCH_API_KEY: کلید محدود به جستجو (Search-only)، نه Master key و نه Admin key.
+- MEILI_INDEX_UID: اختیاری؛ مقدار پیش‌فرض janparvar-units است.
+
+### ساخت و به‌روزرسانی شاخص
+
+اسکریپت scripts/meilisearch/build_index.py فقط از کتابخانهٔ استاندارد Python استفاده می‌کند و سندها را مستقیماً از shardهای فشردهٔ پیکره می‌سازد. اسکریپت:
+- فقط منابعی را می‌خواند که در manifest نسخهٔ جاری ثبت شده و برای بازنشر عمومی مجازند؛
+- تعداد سندها را با manifest تطبیق می‌دهد؛
+- سندها را در batchهای محدود وارد می‌کند؛
+- پس از موفقیت همهٔ عملیات، نشانگر آماده‌بودن نسخه را ثبت می‌کند؛
+- فقط پس از تکمیل نسخهٔ تازه، سندهای نسخه‌های قدیمی را حذف می‌کند.
+
+گردش‌کار .github/workflows/meilisearch-index.yml با تغییر فایل‌های پیکره یا به‌صورت دستی اجرا می‌شود. در GitHub → Settings → Secrets and variables → Actions، این Secrets را تعریف کنید:
+
+- MEILI_HOST
+- MEILI_ADMIN_API_KEY (فقط برای GitHub Actions و واردکردن/به‌روزرسانی شاخص)
+- MEILI_INDEX_UID (اختیاری)
+
+کلید Admin را در Cloudflare Pages یا کد مرورگر قرار ندهید. پس از تعریف Secrets، از Actions گردش‌کار Build Meilisearch index را یک‌بار به‌صورت دستی اجرا کنید. در تغییرات بعدی فایل‌های پیکره، گردش‌کار به‌طور خودکار اجرا می‌شود.
+
+برای اعتبارسنجی محلی، بدون اتصال به سرویس بیرونی:
+
+    python scripts/meilisearch/build_index.py --validate-only
+
+این حالت همهٔ ۲۴۲ shard عمومی را می‌خواند، نسخه و شمار واحدهای هر فایل را با manifest تطبیق می‌دهد و هیچ داده‌ای به سرویس ارسال نمی‌کند. برای محاسبهٔ حجم تخمینی سندها می‌توانید بدون --validate-only اجرا کنید؛ برای واردکردن واقعی، GitHub Actions پس از پیکربندی Secrets از گزینهٔ --push استفاده می‌کند.
+
+## امنیت و محدودیت‌ها
+
+- کلید Master و Admin هرگز نباید در فایل‌های مخزن، HTML یا JavaScript مرورگر قرار گیرند.
+- Pages Function فقط از کلید جستجوی محدودشده استفاده می‌کند.
+- سرویس Meilisearch باید HTTPS داشته باشد؛ میزبان self-hosted باید reverse proxy و نگهداری پایدار volume را فراهم کند.
+- تا زمان استقرار Meilisearch و تنظیم Secrets در Cloudflare/GitHub، جستجوی عمومی همچنان با موتور ایستای فعلی کار می‌کند.
