@@ -36,7 +36,7 @@ Meilisearch باید روی یک سرویس جداگانه و همیشه‌رو�
 در Cloudflare Pages → Settings → Variables and Secrets، این مقادیر را برای Production تنظیم کنید:
 
 - MEILI_HOST: نشانی HTTPS سرویس Meilisearch، بدون اسلش انتهایی.
-- MEILI_SEARCH_API_KEY: کلید محدود به جستجو (Search-only)، نه Master key و نه Admin key.
+- MEILI_SEARCH_API_KEY: یک کلید سفارشی با فقط دو action برابر `search` و `documents.get`، محدود به index برابر `janparvar-units`. کلید پیش‌فرض Search-only کافی نیست، چون Function سند نشانگر آماده‌بودن را با GET می‌خواند؛ از Master/Admin key استفاده نکنید.
 - MEILI_INDEX_UID: اختیاری؛ مقدار پیش‌فرض janparvar-units است.
 
 ### ساخت و به‌روزرسانی شاخص
