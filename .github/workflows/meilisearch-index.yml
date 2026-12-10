@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - "data/catalog.json"
+      - "data/full/readers/*.json"
+      - "data/full/readers/*.json.gz"
       - "data/full/research-manifest.json"
       - "data/full/research/*.json.gz"
       - "data/full/research-facets.json.gz"
@@ -44,7 +47,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Test Persian corpus normalizer
+      - name: Prepare complete unified Ganjoor corpus
+        run: python scripts/meilisearch/prepare_unified_corpus.py
+
+      - name: Test Persian corpus normalizer and corpus selection
         run: python scripts/meilisearch/test_builder.py
 
       - name: Validate source corpus

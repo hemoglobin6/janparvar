@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -26,6 +27,7 @@ DATA = ROOT / "data" / "full"
 RESEARCH_DIR = DATA / "research"
 MANIFEST_PATH = DATA / "research-manifest.json"
 FACETS_PATH = DATA / "research-facets.json.gz"
+CATALOG_PATH = ROOT / "data" / "catalog.json"
 INDEX_DEFAULT = "janparvar-units"
 META_ID = "janparvar-meta"
 DEFAULT_BATCH_SIZE = 5000
@@ -75,6 +77,54 @@ def read_gzip_json(path: Path) -> dict[str, Any]:
         return json.load(handle)
 
 
+def select_source_entries(manifest: dict[str, Any], catalog: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Select the complete catalogue corpus without source/status exclusions."""
+    entries = manifest.get("poets") or []
+    entries_by_slug = {str(item.get("slug")): item for item in entries if item.get("slug")}
+    if len(entries_by_slug) != len(entries):
+        raise RuntimeError("The full-text manifest contains duplicate or missing slugs.")
+    catalog_slugs = {str(item.get("slug")) for item in (catalog.get("poets") or []) if item.get("slug")}
+    if set(entries_by_slug) != catalog_slugs:
+        missing = sorted(catalog_slugs - set(entries_by_slug))
+        extra = sorted(set(entries_by_slug) - catalog_slugs)
+        raise RuntimeError(
+            "Unified corpus/catalogue mismatch: "
+            f"missing_in_manifest={missing[:10]}, extra_in_manifest={extra[:10]}."
+        )
+    return entries_by_slug
+
+
+def read_verified_shard(path: Path, entry: dict[str, Any], source_commit: str) -> dict[str, Any]:
+    """Verify shard version and content hash, including curated records."""
+    with gzip.open(path, "rb") as handle:
+        raw = handle.read()
+    try:
+        shard = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"Invalid UTF-8 JSON in {path.name}: {error}") from error
+
+    slug = str(entry.get("slug") or path.name[:-len(".json.gz")])
+    if shard.get("poet", {}).get("slug") != slug:
+        raise RuntimeError(f"Shard slug mismatch in {path.name}.")
+    expected_commit = entry.get("sourceCommit")
+    if expected_commit:
+        if expected_commit != source_commit or shard.get("sourceCommit") != expected_commit:
+            raise RuntimeError(f"Stale shard {path.name}: sourceCommit mismatch.")
+    elif not entry.get("sha256"):
+        raise RuntimeError(f"{path.name}: shard has neither sourceCommit nor SHA-256.")
+
+    expected_sha = str(entry.get("sha256") or "")
+    if expected_sha and hashlib.sha256(raw).hexdigest() != expected_sha:
+        raise RuntimeError(f"{path.name}: SHA-256 differs from the manifest.")
+    expected_json_bytes = int(entry.get("jsonBytes") or 0)
+    if expected_json_bytes and len(raw) != expected_json_bytes:
+        raise RuntimeError(f"{path.name}: decompressed byte count differs from the manifest.")
+    expected_gzip_bytes = int(entry.get("gzipBytes") or 0)
+    if expected_gzip_bytes and path.stat().st_size != expected_gzip_bytes:
+        raise RuntimeError(f"{path.name}: compressed byte count differs from the manifest.")
+    return shard
+
+
 def canonical_unit_kind(value: str) -> str | None:
     return {
         "couplet": "couplet",
@@ -105,21 +155,19 @@ def load_metadata() -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
 def iter_documents(
     source_commit: str,
     poet_metadata: dict[str, dict[str, Any]],
-    source_slugs: set[str],
+    entries_by_slug: dict[str, dict[str, Any]],
     max_docs: int | None = None,
 ) -> Iterator[dict[str, Any]]:
     emitted = 0
+    source_slugs = set(entries_by_slug)
     shard_paths = {path.name[:-len(".json.gz")]: path for path in RESEARCH_DIR.glob("*.json.gz")}
     missing = sorted(source_slugs - set(shard_paths))
     if missing:
         raise RuntimeError("Manifest shards are missing: " + ", ".join(missing[:20]))
     for slug in sorted(source_slugs):
         shard_path = shard_paths[slug]
-        shard = read_gzip_json(shard_path)
-        slug = str(shard.get("poet", {}).get("slug") or shard_path.stem)
+        shard = read_verified_shard(shard_path, entries_by_slug[slug], source_commit)
         poet = shard.get("poet") or {}
-        if shard.get("sourceCommit") != source_commit:
-            raise RuntimeError(f"Stale shard {shard_path.name}: sourceCommit mismatch.")
         meta = poet_metadata.get(slug, {})
         statistics = shard.get("statistics") or {}
         reader_mode = shard.get("readerMode") or (
@@ -149,8 +197,8 @@ def iter_documents(
             # poem[6] is only a display fallback and must not broaden facet matches.
             metres = as_list(unit[4] if len(unit) > 4 else None)
             metre = " / ".join(dict.fromkeys(metres))
-            poem_id = int(poem[0])
             reader_poem_id = int(poem[10] or 0)
+            poem_id = int(poem[0]) if str(poem[0]).isdigit() else reader_poem_id
             birth_century = meta.get("birthCentury")
             document = {
                 "id": f"{slug}-{unit_index}",
@@ -168,7 +216,7 @@ def iter_documents(
                 "poemOrder": reader_poem_id,
                 "title": str(poem[1] or ""),
                 "fullTitle": str(poem[2] or ""),
-                "categoryId": int(poem[3] or 0),
+                "categoryId": int(poem[3]) if str(poem[3]).isdigit() else 0,
                 "categoryPath": str(poem[4] or ""),
                 "format": str(poem[5] or ""),
                 "metre": metre,
@@ -259,8 +307,11 @@ def ensure_index(host: str, api_key: str, index_uid: str) -> None:
 
 def build_index(args: argparse.Namespace) -> None:
     manifest, poet_metadata = load_metadata()
+    catalog = read_json(CATALOG_PATH)
     source_commit = str(manifest["sourceCommit"])
-    expected = int(manifest.get("statistics", {}).get("unitCount") or 0)
+    entries_by_slug = select_source_entries(manifest, catalog)
+    source_entries = manifest.get("poets") or []
+    expected = sum(int(item.get("unitCount") or 0) for item in source_entries)
     index_uid = args.index_uid
     host = os.environ.get("MEILI_HOST", "").strip()
     api_key = os.environ.get("MEILI_ADMIN_API_KEY", "").strip()
@@ -271,24 +322,13 @@ def build_index(args: argparse.Namespace) -> None:
             "before running the index workflow."
         )
 
-    source_entries = manifest.get("poets") or []
-    # Only include shards that are part of this published corpus revision and
-    # explicitly cleared for redistribution. Staging/user-provided entries
-    # (including Attar Tuni's rights-unconfirmed transcription) stay excluded.
-    source_slugs = {
-        str(item.get("slug")) for item in source_entries
-        if item.get("slug") and item.get("sourceCommit") == source_commit
-        and item.get("publicRedistributionAllowed") is not False
-        and item.get("publicationStatus") != "staging-only"
-    }
+    # One unified Ganjoor corpus: publicationStatus is descriptive metadata,
+    # not a search-index exclusion rule. Curated shards are checksum-verified.
+    source_slugs = set(entries_by_slug)
     if not source_slugs:
-        raise RuntimeError("The research manifest contains no publishable poet shards.")
+        raise RuntimeError("The research manifest contains no indexed records.")
 
     if args.validate_only:
-        entries_by_slug = {
-            str(item["slug"]): item for item in source_entries
-            if item.get("slug") and str(item.get("slug")) in source_slugs
-        }
         total_units = 0
         total_poems = 0
         total_footnotes = 0
@@ -296,9 +336,7 @@ def build_index(args: argparse.Namespace) -> None:
             shard_path = RESEARCH_DIR / (slug + ".json.gz")
             if not shard_path.is_file():
                 raise RuntimeError(f"Missing published shard: {shard_path.name}")
-            shard = read_gzip_json(shard_path)
-            if shard.get("sourceCommit") != source_commit:
-                raise RuntimeError(f"Stale shard {shard_path.name}: sourceCommit mismatch.")
+            shard = read_verified_shard(shard_path, entries_by_slug[slug], source_commit)
             units = shard.get("units") or []
             poems = shard.get("poems") or []
             footnotes = sum(1 for unit in units if len(unit) > 1 and unit[1] == "footnote")
@@ -325,16 +363,25 @@ def build_index(args: argparse.Namespace) -> None:
             "ok": True,
             "mode": "validate-only",
             "sourceCommit": source_commit,
-            "publishableSourceCount": len(source_slugs),
-            "validatedUnitCount": total_units,
+            "catalogRecordCount": len(catalog.get("poets") or []),
+            "indexedRecordCount": len(source_slugs),
+            "uniquePersonCount": len({
+                str(row.get("personSlug") or row.get("slug"))
+                for row in (catalog.get("poets") or [])
+            }),
+            "indexedUnitCount": total_units,
             "manifestExpectedUnits": expected,
-            "validatedPoemCount": total_poems,
+            "indexedPoemCount": total_poems,
             "footnoteUnitsExcluded": total_footnotes,
-            "stagingSourcesExcluded": len(source_entries) - len(source_slugs)
+            "stagingRecordsIncluded": sum(
+                1 for item in source_entries
+                if item.get("publicationStatus") == "staging-only"
+            ),
+            "stagingRecordsExcluded": 0
         }, ensure_ascii=False, indent=2))
         return
 
-    docs_iter = iter_documents(source_commit, poet_metadata, source_slugs, args.max_docs)
+    docs_iter = iter_documents(source_commit, poet_metadata, entries_by_slug, args.max_docs)
     batch: list[dict[str, Any]] = []
     pending: list[int] = []
     count = 0
@@ -423,6 +470,11 @@ def build_index(args: argparse.Namespace) -> None:
             "searchText": "",
             "ready": True,
             "unitCount": count,
+            "recordCount": len(source_slugs),
+            "uniquePersonCount": len({
+                str(row.get("personSlug") or row.get("slug"))
+                for row in (catalog.get("poets") or [])
+            })
         }
         marker_task = request_json(
             host, api_key, "POST",

@@ -30,6 +30,35 @@ class PersianNormalizationTests(unittest.TestCase):
         self.assertEqual(build_index.canonical_unit_kind("couplet"), "couplet")
         self.assertEqual(build_index.canonical_unit_kind("other"), "paragraph")
 
+    def test_unified_selection_includes_all_records_regardless_of_status(self):
+        manifest = {
+            "poets": [
+                {"slug": "ganjoor-poet", "sourceCommit": "commit-a"},
+                {
+                    "slug": "curated-edition",
+                    "sourceCommit": None,
+                    "publicationStatus": "staging-only",
+                    "publicRedistributionAllowed": False,
+                    "sha256": "abc",
+                },
+            ]
+        }
+        catalog = {
+            "poets": [
+                {"slug": "ganjoor-poet", "personSlug": "person-a"},
+                {"slug": "curated-edition", "personSlug": "person-b"},
+            ]
+        }
+        selected = build_index.select_source_entries(manifest, catalog)
+        self.assertEqual(set(selected), {"ganjoor-poet", "curated-edition"})
+        self.assertIsNone(selected["curated-edition"]["sourceCommit"])
+
+    def test_unified_selection_rejects_catalogue_manifest_mismatch(self):
+        manifest = {"poets": [{"slug": "present"}]}
+        catalog = {"poets": [{"slug": "present"}, {"slug": "missing"}]}
+        with self.assertRaisesRegex(RuntimeError, "Unified corpus/catalogue mismatch"):
+            build_index.select_source_entries(manifest, catalog)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

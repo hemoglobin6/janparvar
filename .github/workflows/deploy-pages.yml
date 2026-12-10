@@ -30,6 +30,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Prepare complete unified Ganjoor corpus
+        run: python scripts/meilisearch/prepare_unified_corpus.py
+
       - name: Build lazy reader indexes and chunks
         run: python .github/scripts/build_reader_shards.py
 
