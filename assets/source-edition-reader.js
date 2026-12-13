@@ -23,7 +23,7 @@
         fetch(url("index.json"), {cache:"reload"}),
         fetch(url("poems.json.gz"), {cache:"reload"}).catch(() => null)
       ]);
-      if (!indexResponse.ok) throw new Error("دریافت شناسنامهٔ دیوان ناموفق بود: HTTP " + indexResponse.status);
+      if (!indexResponse.ok) throw new Error("دریافت فهرست دیوان ناموفق بود: HTTP " + indexResponse.status);
       const index = await indexResponse.json();
       let payload = null;
       try {
@@ -81,7 +81,6 @@
         ' · ' + fa(count) + ' شعر مستقل</span></div>' +
         '<span class="work-total">' + fa(count) + ' شعر</span>' +
         '<a class="text-action" href="' + workHref(poet.slug,group.id) + '">فهرست شعرها ←</a></div>' +
-        '<p class="source-edition-group-note">' + esc(group.sourceHeadingOrBoundary || "") + '</p>' +
         '</article>';
     }).join("") + '</div>';
   }
@@ -95,19 +94,11 @@
     const items=all.slice(start,start+pageSize);
     const cards=items.map(poem => {
       const label=poem.title || ("اثر " + fa(poem.ordinal));
-      const marker=poem.sourceMarker
-        ? '<span class="source-edition-marker">نشان منبع: «' + esc(poem.sourceMarker) + '»</span>'
-        : '';
-      const review=poem.reviewFlag
-        ? '<span class="source-edition-review">نیازمند بازبینی مرز</span>'
-        : '';
       return '<a class="source-edition-poem-card' + (selectedId===poem.id?' is-active':'') +
         '" href="' + poemHref(poet.slug,group.id,poem.id,page) + '">' +
         '<span class="source-edition-poem-index">اثر ' + fa(poem.ordinal) + '</span>' +
         '<strong>' + esc(label) + '</strong>' +
-        '<span class="source-edition-poem-preview">' + esc(preview(poem.text)) + '</span>' +
-        '<span class="source-edition-poem-meta"><span>سطر ' + fa(poem.sourceStartLine) + ' تا ' +
-        fa(poem.sourceEndLine) + '</span>' + marker + review + '</span></a>';
+        '<span class="source-edition-poem-preview">' + esc(preview(poem.text)) + '</span></a>';
     }).join("");
     let pagination="";
     if(pageCount>1){
@@ -148,7 +139,7 @@
             esc(first) + '</div><div class="reader-half" data-position="Left">' + esc(second) + '</div></div>'
           : '<div class="reader-single">' + esc(first) + '</div>';
       }).join("") + '</section>'
-    ).join("") || '<p class="curated-no-text">متن شعر در این نسخه ثبت نشده است.</p>';
+    ).join("") || '<p class="curated-no-text">متن شعر ثبت نشده است.</p>';
   }
 
   function renderPoemReader(poet,data,group,record,all,page) {
@@ -156,26 +147,17 @@
     const previous=at>0?all[at-1]:null;
     const next=at>=0 && at<all.length-1?all[at+1]:null;
     const formLabel=groupFormLabels[record.form] || "قالب در متن مشخص نشده";
-    const markerNote=record.sourceMarker
-      ? '<div class="source-edition-note">نشان شماره در فایل منبع: «' + esc(record.sourceMarker) +
-        '»؛ این نشان عیناً حفظ شده و به‌عنوان شمارهٔ قطعی چاپی یا شمارهٔ غزل تصحیح نشده است.</div>'
-      : '';
-    const reviewNote=record.reviewFlag
-      ? '<div class="source-edition-note">این واحد کوتاه است و مرز آن باید با نسخهٔ چاپی یا بازبینی انسانی مقابله شود.</div>'
-      : '';
     return '<section class="profile-section source-edition-reading" id="poemReading">' +
       '<div class="profile-section-head"><div><h3>خوانش شعر</h3><p>' +
       esc(record.title || group.title) + ' · ' + esc(formLabel) + '</p></div>' +
       '<a class="text-action" href="' + workHref(poet.slug,group.id,page) + '">بازگشت به فهرست این بخش ←</a></div>' +
       '<div class="source-edition-reading-meta"><span>اثر ' + fa(record.ordinal) + '</span>' +
-      '<span>سطر منبع ' + fa(record.sourceStartLine) + ' تا ' + fa(record.sourceEndLine) + '</span>' +
       '<span>' + fa(record.characterCount) + ' نویسه</span></div>' +
-      markerNote + reviewNote + readerToolbar() +
+      readerToolbar() +
       '<article id="sourceEditionPage" class="reader-page source-edition-page" data-reading-theme="paper">' +
       '<header class="reader-poem-title"><span>۞</span><h2>' + esc(record.title || group.title) +
       '</h2><p>' + esc(data.index.book?.title || "تاج‌الدواوین") + ' · ' + esc(poet.name) + '</p></header>' +
       '<div class="reader-poem-body source-edition-text">' + renderSourcePoetry(record.text) + '</div>' +
-      '<footer class="reader-poem-source"><span>منبع: متن Word ارسالی · ترتیب و سطرهای منبع حفظ شده‌اند</span></footer>' +
       '</article>' +
       '<nav class="reader-prev-next source-edition-neighbors" aria-label="پیمایش شعرها">' +
       (previous?'<a class="reader-neighbor" href="' + poemHref(poet.slug,group.id,previous.id,page) +
@@ -213,12 +195,12 @@
     const activeGroup=selectedGroup || (selectedRecord?data.groups.find(g=>g.id===selectedRecord.groupId):null);
     if(selectedRecord && activeGroup && selectedRecord.groupId!==activeGroup.id) selectedRecord=null;
 
-    const birth=poet.birthYearHijri?("حدود " + fa(poet.birthYearHijri) + " هـ.ق"):"در منبع ثبت نشده";
-    const death=poet.deathYearHijri?fa(poet.deathYearHijri) + " هـ.ق":"در منبع ثبت نشده";
+    const birth=poet.birthYearHijri?("حدود " + fa(poet.birthYearHijri) + " هـ.ق"):"ثبت نشده";
+    const death=poet.deathYearHijri?fa(poet.deathYearHijri) + " هـ.ق":"ثبت نشده";
     const facts=[
       ["زادروز",birth,"بر پایهٔ شرح‌حال ارائه‌شده"],
       ["درگذشت",death,"بر پایهٔ شرح‌حال ارائه‌شده"],
-      ["زادگاه",poet.birthPlace || "در منبع ثبت نشده",""],
+      ["زادگاه",poet.birthPlace || "ثبت نشده",""],
       ["سبک ادبی",index.poet?.literaryStyle || "ثبت نشده",""]
     ];
     const profileFacts=facts.map(([label,value,note])=>
@@ -252,36 +234,22 @@
       '<div class="profile-facts">' + profileFacts + '</div></section>' +
       '<div class="profile-layout source-edition-profile-layout"><aside class="profile-aside">' +
       '<div class="aside-card"><div class="aside-title">در این پرونده</div><nav class="aside-nav">' +
-      '<a href="#bio">زندگی‌نامه</a><a href="#works">آثار و دیوان</a><a href="#sourceEditionBibliography">مشخصات نسخه</a>' +
+      '<a href="#bio">زندگی‌نامه</a><a href="#works">آثار و دیوان</a>' +
       (selectedRecord?'<a href="#poemReading">خوانش شعر انتخاب‌شده</a>':'') +
-      '</nav></div>' +
-      '<div class="aside-card source-card"><div class="aside-title">دیوان</div>' +
-      '<div class="source-mini"><b>' + esc(index.book?.title || "تاج‌الدواوین") + '</b><br>' +
-      fa(data.poems.length) + ' واحد شعر تفکیک‌شده<br>' + fa(data.groups.length) + ' دستهٔ ساختاری بر پایهٔ متن</div></div></aside>' +
+      '</nav></div></aside>' +
       '<div class="profile-content">' +
       '<section class="profile-section" id="bio">' +
-      '<div class="profile-section-head"><div><h2>زندگی‌نامه</h2><p>خلاصهٔ شرح‌حال ارائه‌شده برای این پرونده</p></div><span class="notice-tag">منبع اولیه: اطلاعات ارسالی</span></div>' +
-      '<article class="bio-card"><div class="bio-text">' + esc(index.poet?.biography || "شرح‌حال شاعر در منبع ثبت نشده است.") + '</div>' +
-      '<p class="source-edition-caveat">این زندگی‌نامه بر اساس اطلاعات ارائه‌شده در گفتگو ثبت شده و هنوز با منابع تاریخی مستقل مقابله نشده است.</p></article>' +
+      '<div class="profile-section-head"><div><h2>زندگی‌نامه</h2><p>خلاصهٔ شرح‌حال این پرونده</p></div></div>' +
+      '<article class="bio-card"><div class="bio-text">' + esc(index.poet?.biography || "شرح‌حال شاعر ثبت نشده است.") + '</div></article>' +
       '</section>' +
       '<section class="profile-section" id="works">' +
       '<div class="profile-section-head"><div><h2>آثار و دیوان</h2><p>دیوان «' + esc(index.book?.title || "تاج‌الدواوین") +
-      '»؛ تفکیک شعرها با حفظ ترتیب و نشانه‌های موجود در فایل Word</p></div><span class="notice-tag">' +
+      '»؛ شعرها به واحدهای مستقل خوانش تقسیم شده‌اند.</p></div><span class="notice-tag">' +
       fa(data.poems.length) + ' واحد خوانش</span></div>' +
       (activeGroup?'<div class="source-edition-selected-work"><strong>' + esc(activeGroup.title) +
         '</strong><span>' + fa(groupPoems(data,activeGroup.id).length) + ' شعر در این بخش</span></div>':'') +
       workContent +
       '</section>' + reading +
-      '<section class="profile-section" id="sourceEditionBibliography">' +
-      '<div class="profile-section-head"><div><h2>مشخصات نسخه و ملاحظات</h2><p>اطلاعات ثبت‌شده دربارهٔ فایل منبع</p></div></div>' +
-      '<article class="bio-card"><div class="source-edition-meta-grid">' +
-      '<div class="source-edition-meta-row"><span>عنوان</span><strong>' + esc(index.book?.title || "تاج‌الدواوین") + '</strong></div>' +
-      '<div class="source-edition-meta-row"><span>شاعر</span><strong>' + esc(poet.name) + '</strong></div>' +
-      '<div class="source-edition-meta-row"><span>مصحح</span><strong>در فایل Word ثبت نشده</strong></div>' +
-      '<div class="source-edition-meta-row"><span>ناشر و سال چاپ</span><strong>در فایل Word ثبت نشده</strong></div>' +
-      '</div><p class="source-edition-caveat">' + esc(index.book?.paginationNote || "فایل Word شکست‌صفحهٔ چاپیِ ثابت ندارد؛ هر شعر در سایت به‌صورت یک واحد مستقل خوانش نمایش داده می‌شود.") +
-      '</p><p class="source-edition-caveat">متن خام و ترتیب بندها حفظ شده‌اند. نشانه‌های شماره‌گذاری OCR عیناً نگهداری شده‌اند و شماره‌های مشکوک تصحیح نشده‌اند. پنج واحد کوتاه یا مبهم برای بازبینی انسانی علامت خورده‌اند.</p>' +
-      '<p class="source-edition-caveat">مجوز بازنشر عمومی این فایل در این بسته احراز نشده است؛ انتشار عمومی متن انجام نشده است.</p></article></section>' +
       '</div></div>';
 
     attachThemeTools();

@@ -114,7 +114,7 @@
     const empty=sidebar.querySelector(".reader-works-empty");
     const itemId=item=>String(item.id??item.key??"");
     const itemTitle=item=>text(item.title||item.fullTitle)||("اثر "+formatCount(item.ordinal||item.order||""));
-    const itemMeta=item=>[item.metre||"",item.rhyme||"",item.sourceName||""].filter(Boolean).join(" · ");
+    const itemMeta=item=>[item.metre||"",item.rhyme||""].filter(Boolean).join(" · ");
     const categoryId=item=>String(item.categoryId??item.scopeId??"");
     const categoryPathById=new Map();
     const collectCategoryPaths=(nodes,trail=[])=>{for(const node of nodes||[]){const next=[...trail,text(node.title)];categoryPathById.set(String(node.id),next.filter(Boolean).join(" / "));collectCategoryPaths(node.children||[],next);}};
@@ -339,7 +339,7 @@
       : workCards
         ? `<div class="poet-work-list">${workCards}</div>`
         : poet?.libraryStatus === "awaiting-replacement"
-        ? '<div class="empty-detail">نسخهٔ پیشین آثار از کتابخانه خارج شده است؛ نسخهٔ بازبینی‌شده پس از آماده‌سازی در این بخش افزوده می‌شود.</div>'
+        ? '<div class="empty-detail">آثار پیشین از کتابخانه خارج شده است؛ متن بازبینی‌شده پس از آماده‌سازی در این بخش افزوده می‌شود.</div>'
         : '<div class="empty-detail">اثری برای این شاعر ثبت نشده است.</div>';
 
     app.innerHTML = `

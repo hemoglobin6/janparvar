@@ -3754,10 +3754,10 @@
       const ganjoorPoemMatches = Math.max(0,
         poemMatchKeys.size-curatedPageMatchKeys.size-curatedPoemMatchKeys.size
       );
+      const poemMatches = ganjoorPoemMatches + curatedPoemMatchKeys.size;
       const sourceNotes = [];
-      if (ganjoorPoemMatches) sourceNotes.push(fa(ganjoorPoemMatches) + " شعر گنجور");
-      if (curatedPoemMatchKeys.size) sourceNotes.push(fa(curatedPoemMatchKeys.size) + " شعر از نسخه‌های مستقل");
-      if (curatedPageMatchKeys.size) sourceNotes.push(fa(curatedPageMatchKeys.size) + " صفحه از نسخه‌های مستقل");
+      if (poemMatches) sourceNotes.push(fa(poemMatches) + " شعر");
+      if (curatedPageMatchKeys.size) sourceNotes.push(fa(curatedPageMatchKeys.size) + " صفحه");
       const sourceSummary = meilisearchSearch
         ? (completed ? " در " + fa(completed) + " منبعِ دارای نتیجه" : "")
         : (sourceNotes.length ? " در " + sourceNotes.join(" و ") : "");

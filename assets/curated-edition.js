@@ -10,10 +10,10 @@
 
   function sourceAssetUrl(configuredPath, fallbackPath) {
     const path = String(configuredPath || fallbackPath || "").trim();
-    if (!path) throw new Error("مسیر فایل دادهٔ منبع ثبت نشده است.");
+    if (!path) throw new Error("مسیر فایل دادهٔ کتاب ثبت نشده است.");
     const url = new URL(path, window.location.href);
     if (url.origin !== window.location.origin) {
-      throw new Error("فایل‌های منبع باید از همان میزبان سایت بارگذاری شوند.");
+      throw new Error("فایل‌های داده باید از همان میزبان سایت بارگذاری شوند.");
     }
     url.searchParams.set("v", EDITION_DATA_VERSION);
     return url.href;
@@ -84,7 +84,7 @@
         fetch(indexUrl, {cache:"reload"}),
         fetch(compressedPagesUrl, {cache:"reload"}).catch(() => null)
       ]);
-      if (!indexResponse.ok) throw new Error("دریافت فهرست نسخه ناموفق بود: HTTP " + indexResponse.status);
+      if (!indexResponse.ok) throw new Error("دریافت فهرست آثار ناموفق بود: HTTP " + indexResponse.status);
       const index = await indexResponse.json();
       let payload = null;
       try {
@@ -112,7 +112,7 @@
           .map(record => record.scopeId));
         const missingSections = qafiyaSections.filter(item => !assignedSections.has(item.id));
         if (qafiyaSections.length !== 29 || missingSections.length) {
-          throw new Error("دادهٔ قافیه‌های دیوان شوکت کامل بارگذاری نشد؛ دسته‌بندی نسخه را تازه‌سازی کنید.");
+          throw new Error("دادهٔ قافیه‌های دیوان شوکت کامل بارگذاری نشد؛ دسته‌بندی آثار را تازه‌سازی کنید.");
         }
       }
       return {index, pages, records};
@@ -640,7 +640,7 @@
   function categoryDisplayName(node) {
     const title = node?.title || "بخش";
     if (String(node?.id || "").startsWith("qafiya-")) {
-      return "گروه «" + title.replace(/^قافیهٔ\s*/u, "") + "» در فهرست چاپی";
+      return "گروه «" + title.replace(/^قافیهٔ\s*/u, "") + "»";
     }
     return title;
   }
@@ -654,11 +654,10 @@
   }
 
   function pageRange(node) {
-    if (node.pageStart == null && node.ocrPageStart == null) return "صفحات نسخه";
-    const label = node.pageNumberLabel || (node.ocrPageStart != null ? "صفحهٔ سند" : "صفحهٔ چاپی");
+    if (node.pageStart == null && node.ocrPageStart == null) return "صفحه‌های کتاب";
     const start = node.pageStart ?? node.ocrPageStart;
     const end = node.pageEnd ?? node.ocrPageEnd ?? start;
-    return label + " " + fa(start) + " تا " + fa(end);
+    return "صفحهٔ " + fa(start) + " تا " + fa(end);
   }
 
   function recordsForScope(records, scopeId) {
@@ -910,7 +909,7 @@
     );
     const top = categories.find(item => item.id === page.categoryId);
     const child = categoryForPage(page, categories);
-    const categoryName = child?.title || top?.title || "بخش نسخه";
+    const categoryName = child?.title || top?.title || "بخش آثار";
     const pageNo = Number(page.ocrPage) || 1;
     const poetSlug = poet?.slug || "shokat-bokharaee";
     const route = "#/poet/" + encodeURIComponent(poetSlug);
@@ -924,15 +923,13 @@
       body = renderProseBody(pageText(page));
     }
     const prefsMarkup = renderReaderToolbar(prefs, poetSlug + ":page:" + pageNo);
-    const pageLabel = page.printedPage == null
-      ? "صفحهٔ سند " + fa(pageNo)
-      : "صفحهٔ چاپی " + fa(page.printedPage);
+    const pageLabel = "صفحهٔ " + fa(page.printedPage ?? pageNo);
     const previous = pageNo > 1
       ? '<a class="reader-neighbor" href="' + route + '?page=' + (pageNo - 1) + '"><small>صفحهٔ پیشین</small><strong>' + fa(pageNo - 1) + '</strong></a>'
-      : '<span class="reader-neighbor is-disabled">آغاز نسخه</span>';
+      : '<span class="reader-neighbor is-disabled">آغاز</span>';
     const next = pageNo < Number(totalPages || 0)
       ? '<a class="reader-neighbor reader-next" href="' + route + '?page=' + (pageNo + 1) + '"><small>صفحهٔ بعدی</small><strong>' + fa(pageNo + 1) + '</strong></a>'
-      : '<span class="reader-neighbor is-disabled">پایان نسخه</span>';
+      : '<span class="reader-neighbor is-disabled">پایان</span>';
     return '<section class="profile-section curated-reading-section" id="editionReading">' +
       '<div class="profile-section-head"><div><h2>خواندن متن</h2><p>' +
       esc(categoryName) + ' · ' + pageLabel + '</p></div><a class="text-action" href="' + route + '">بازگشت به فهرست آثار</a></div>' +
@@ -941,10 +938,8 @@
       prefs.theme + '" data-reader-width="' + prefs.width + '" data-reader-font="' + prefs.fontFamily +
       '" style="--reader-font-size:' + prefs.font + 'px;--reader-line-height:' + prefs.line + '">' +
       '<header class="reader-poem-title"><span>۞</span><h2>' + esc(categoryName) +
-      '</h2><p>' + esc(index.book?.title || poet?.name || "نسخهٔ ثبت‌شده") + '</p></header>' +
+      '</h2><p>' + esc(poet?.name || "") + '</p></header>' +
       body +
-      '<footer class="reader-poem-source"><span>منبع: ' + esc(index.book?.title || poet?.name || "نسخهٔ ثبت‌شده") +
-      ' · ناشر: ' + esc(index.book?.publisher || "ثبت نشده") + '</span></footer>' +
       '</article>' +
       '<nav class="reader-prev-next" aria-label="پیمایش صفحات">' + previous +
       '<span class="reader-neighbor reader-neighbor-list"><small>صفحهٔ جاری</small><strong>' + fa(pageNo) + ' از ' + fa(totalPages) + '</strong></span>' +
@@ -967,7 +962,7 @@
 : "#/poet/" + encodeURIComponent(poet.slug) + "?category=" + encodeURIComponent(record.scopeId) + "&poem=" + Number(record.number);
     return '<section class="profile-section curated-reading-section" id="editionReading">' +
       '<div class="profile-section-head"><div><h2>' + esc(categoryName) +
-      '</h2><p>' + esc(label) + ' · متن تفکیک‌شده از شماره و مرزبندی نسخه</p></div>' +
+      '</h2><p>' + esc(label) + '</p></div>' +
       '<a class="text-action" href="#/poet/' + encodeURIComponent(poet.slug) + '?category=' + encodeURIComponent(record.scopeId) +
       '">بازگشت به فهرست این بخش ←</a></div>' +
       renderReaderToolbar(prefs, (poet?.slug || "shokat-bokharaee") + ":poem:" + record.key, poet) +
@@ -977,9 +972,7 @@
       '<header class="reader-poem-title"><span>۞</span><h2>' + esc(label) +
       '</h2><p>' + esc(categoryName) + ' · ' + esc(poet.name) + '</p></header>' +
       poemRhymeMarkup(analyzePoemRecord(record), false) +
-      '<div class="reader-poem-body curated-poetry-body">' + renderPoetryBody(record.text, analyzePoemRecord(record)) + '</div>' +
-      '<footer class="reader-poem-source"><span>منبع: ' + esc(index.book?.title || "دیوان شوکت بخارایی") +
-      ' · مصحح: ' + esc(index.book?.editor || "ثبت نشده") + '</span></footer></article>' +
+      '<div class="reader-poem-body curated-poetry-body">' + renderPoetryBody(record.text, analyzePoemRecord(record)) + '</div></article>' +
       '<nav class="reader-prev-next" aria-label="پیمایش شعرها">' +
       (previous? '<a class="reader-neighbor" href="#/poet/' + encodeURIComponent(poet.slug) + '?category=' +
         encodeURIComponent(record.scopeId) + '&poem=' + (previous.number == null? "unnumbered": Number(previous.number)) +
@@ -1036,22 +1029,22 @@
         ? scopeTitle(selectedRecord.scopeId, categories, null)
         : readingPage
           ? (categoryForPage(readingPage, categories)?.title ||
-            categories.find(item => item.id === readingPage.categoryId)?.title || "متن نسخه")
-          : "خوانش دیوان";
+            categories.find(item => item.id === readingPage.categoryId)?.title || "متن")
+          : "خوانش";
       const readerTitle = selectedRecord
         ? (selectedRecord.number == null ? "قطعهٔ آغازین" :
           (selectedRecord.categoryId === "rubaiyat" ? "رباعی شمارهٔ " :
             selectedRecord.categoryId === "qasidas" ? "قصیدهٔ شمارهٔ " : "غزل شمارهٔ ") + fa(selectedRecord.number))
-        : "خوانش نسخهٔ چاپی";
+        : "خوانش متن";
       const readerDescription = selectedRecord
         ? (index.book?.title || poet.name) + " · " + readerCategory
         : (index.book?.title || poet.name) + " · " + readerCategory +
-          (readingPage?.printedPage == null ? " · صفحهٔ سند " + fa(readingPage?.ocrPage) : " · صفحهٔ چاپی " + fa(readingPage.printedPage));
+          " · صفحهٔ " + fa(readingPage?.printedPage ?? readingPage?.ocrPage);
       app.innerHTML =
         '<section class="reader-heading curated-reader-heading"><div class="breadcrumbs">' +
         '<a href="#/">خانه</a><span>›</span><a href="#/browse">شاعران</a><span>›</span>' +
         '<a href="' + poetRoute + '">' + esc(poet.name) + '</a><span>›</span><span>خوانش</span></div>' +
-        '<div class="reader-heading-line"><div><span class="section-kicker">خوانش نسخهٔ چاپی</span>' +
+        '<div class="reader-heading-line"><div><span class="section-kicker">خوانش متن</span>' +
         '<h1>' + esc(readerTitle) + '</h1><p>' + esc(readerDescription) + '</p></div>' +
         '<div class="reader-heading-actions"><a class="btn-secondary" href="#/poet/' + encodeURIComponent(poet.slug) + '">بازگشت به پروندهٔ شاعر</a></div></div></section>' +
         '<div class="curated-reader-layout">' + readingMarkup + '</div>';
@@ -1111,7 +1104,7 @@
       fetch(indexUrl, {cache:"reload"}),
       fetch(compressedPoemsUrl, {cache:"reload"}).catch(()=>null)
     ]);
-    if (!ir.ok) throw new Error("دریافت شناسنامهٔ منبع ناموفق بود: HTTP " + ir.status);
+    if (!ir.ok) throw new Error("دریافت فهرست آثار ناموفق بود: HTTP " + ir.status);
     const index = await ir.json();
     let payload = null;
     try {
@@ -1162,14 +1155,14 @@
       const prefs=readerPreferences();
       const toolbar=renderReaderToolbar(prefs,poet.slug+":poem:"+selected.key);
       const title=selected.title || ("اثر "+fa(selected.ordinal));
-      reading='<section class="profile-section curated-reading-section" id="editionReading"><div class="profile-section-head"><div><h2>خوانش شعر</h2><p>'+esc(activeGroup.title)+' · '+esc(title)+'</p></div><a class="text-action" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'">بازگشت به فهرست این بخش ←</a></div>'+toolbar+'<article id="curatedReadingPage" data-poem-id="'+esc(selected.key)+'" class="reader-page curated-reading-page" data-reading-theme="'+prefs.theme+'" data-reader-width="'+prefs.width+'" data-reader-font="'+prefs.fontFamily+'" style="--reader-font-size:'+prefs.font+'px;--reader-line-height:'+prefs.line+'"><header class="reader-poem-title"><span>۞</span><h2>'+esc(title)+'</h2><p>'+esc(index.book?.title||"")+' · '+esc(poet.name)+'</p></header><div class="reader-poem-body curated-poetry-body">'+renderPoetryBody(selected.text)+'</div><footer class="reader-poem-source"><span>منبع: متن اصلی ارسالی · سطرهای منبع '+fa(selected.sourceStartLine)+' تا '+fa(selected.sourceEndLine)+'</span></footer></article><nav class="reader-prev-next" aria-label="پیمایش شعرها">'+(prev?'<a class="reader-neighbor" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'&poem='+encodeURIComponent(prev.key)+'"><small>اثر پیشین</small><strong>'+esc(prev.title||fa(prev.ordinal))+'</strong></a>':'<span class="reader-neighbor is-disabled">ابتدای بخش</span>')+'<a class="reader-neighbor reader-neighbor-list" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'"><small>بازگشت</small><strong>فهرست آثار</strong></a>'+(next?'<a class="reader-neighbor reader-next" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'&poem='+encodeURIComponent(next.key)+'"><small>اثر بعدی</small><strong>'+esc(next.title||fa(next.ordinal))+'</strong></a>':'<span class="reader-neighbor is-disabled">پایان بخش</span>')+'</nav></section>';
+      reading='<section class="profile-section curated-reading-section" id="editionReading"><div class="profile-section-head"><div><h2>خوانش شعر</h2><p>'+esc(activeGroup.title)+' · '+esc(title)+'</p></div><a class="text-action" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'">بازگشت به فهرست این بخش ←</a></div>'+toolbar+'<article id="curatedReadingPage" data-poem-id="'+esc(selected.key)+'" class="reader-page curated-reading-page" data-reading-theme="'+prefs.theme+'" data-reader-width="'+prefs.width+'" data-reader-font="'+prefs.fontFamily+'" style="--reader-font-size:'+prefs.font+'px;--reader-line-height:'+prefs.line+'"><header class="reader-poem-title"><span>۞</span><h2>'+esc(title)+'</h2><p>'+esc(poet.name)+'</p></header><div class="reader-poem-body curated-poetry-body">'+renderPoetryBody(selected.text)+'</div></article><nav class="reader-prev-next" aria-label="پیمایش شعرها">'+(prev?'<a class="reader-neighbor" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'&poem='+encodeURIComponent(prev.key)+'"><small>اثر پیشین</small><strong>'+esc(prev.title||fa(prev.ordinal))+'</strong></a>':'<span class="reader-neighbor is-disabled">ابتدای بخش</span>')+'<a class="reader-neighbor reader-neighbor-list" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'"><small>بازگشت</small><strong>فهرست آثار</strong></a>'+(next?'<a class="reader-neighbor reader-next" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'&poem='+encodeURIComponent(next.key)+'"><small>اثر بعدی</small><strong>'+esc(next.title||fa(next.ordinal))+'</strong></a>':'<span class="reader-neighbor is-disabled">پایان بخش</span>')+'</nav></section>';
       document.getElementById("app").innerHTML =
         '<section class="reader-heading curated-reader-heading"><div class="breadcrumbs">' +
         '<a href="#/">خانه</a><span>›</span><a href="#/browse">شاعران</a><span>›</span>' +
         '<a href="#/poet/' + encodeURIComponent(poet.slug) + '">' + esc(poet.name) + '</a><span>›</span><span>خوانش</span></div>' +
         '<div class="reader-heading-line"><div><span class="section-kicker">خوانش مستقل اثر</span>' +
         '<h1>' + esc(selected.title || ("اثر " + fa(selected.ordinal))) + '</h1><p>' +
-        esc(index.book?.title || "") + ' · ' + esc(activeGroup.title) + '</p></div>' +
+        esc(poet.name) + ' · ' + esc(activeGroup.title) + '</p></div>' +
         '<div class="reader-heading-actions"><a class="btn-secondary" href="#/poet/' + encodeURIComponent(poet.slug) +
         '?work=' + encodeURIComponent(activeGroup.id) + '">بازگشت به فهرست این بخش</a></div></div></section>' +
         '<div class="curated-reader-layout">' + reading + '</div>';
@@ -1233,7 +1226,7 @@
           ? fa(activeBook.children.length)+" فهرست قافیه"
           : fa(bookGroups.length)+" کتاب",
       worksNote:activeBook
-        ? "فهرست‌های قافیهٔ غزلیات؛ ترتیب دسته‌ها مطابق فهرست منبع"
+        ? "فهرست‌های قافیهٔ غزلیات"
         : "",
       works:profileWorks,
       pagination

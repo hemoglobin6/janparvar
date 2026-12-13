@@ -3,10 +3,31 @@
 const app = document.getElementById("app");
 let catalogue = null;
 let titleIndexPromise = null;
+let canonicalLibraryPromise = null;
 let metadataSearchGeneration = 0;
 let activeCentury = null;
 let activePoetLetter = null;
 const readerPackPromises = new Map();
+
+async function loadCanonicalLibrary() {
+  if (canonicalLibraryPromise) return canonicalLibraryPromise;
+  canonicalLibraryPromise = fetch("./data/library.json", {cache:"force-cache"})
+    .then(response => {
+      if (!response.ok) throw new Error("دریافت ثبت‌نامهٔ کتابخانه ناموفق بود: HTTP " + response.status);
+      return response.json();
+    })
+    .then(data => {
+      if (data?.registryType !== "janparvar-canonical-library") {
+        throw new Error("ساختار ثبت‌نامهٔ کتابخانه معتبر نیست.");
+      }
+      return data;
+    })
+    .catch(error => {
+      canonicalLibraryPromise = null;
+      throw error;
+    });
+  return canonicalLibraryPromise;
+}
 
 
 const numberFa = value => Number(value || 0).toLocaleString("fa-IR");
@@ -121,7 +142,7 @@ function setActiveNav(route) {
       researchRoute ? target === "#/research" :
       resourcesRoute ? target === "#/resources" :
       adminRoute ? target === "#/admin/sources" :
-      libraryRoute ? target === "#/library" :
+      libraryRoute ? target === "#/browse" :
       target === "#/browse" && browseRoute
     );
   });
@@ -240,20 +261,33 @@ function renderRoute() {
   }
   if (route === "/admin/sources") {
     if (typeof window.renderSourceIntakeAdmin === "function") {
-      window.renderSourceIntakeAdmin(catalogue.curatedLibrary);
+      app.innerHTML = '<section class="resources-page"><p class="empty-detail">در حال بارگیری ثبت‌نامهٔ کامل کتابخانه…</p></section>';
+      loadCanonicalLibrary()
+        .then(library => {
+          if (!location.hash.startsWith("#/admin/sources")) return;
+          window.renderSourceIntakeAdmin(library);
+        })
+        .catch(error => {
+          if (!location.hash.startsWith("#/admin/sources")) return;
+          app.innerHTML = '<section class="resources-page"><h1>ثبت‌نامهٔ کتابخانه بارگیری نشد</h1><p class="empty-detail">' +
+            escapeHTML(error.message) + '</p></section>';
+        });
     } else {
       app.innerHTML = '<section class="resources-page"><p class="empty-detail">??? ???? ???? ??????? ???.</p></section>';
     }
     return;
   }
   // Old links are kept compatible but lead back to the single poet catalogue.
-  if (route === "/library") {
-    location.hash = "#/browse";
-    return;
-  }
-  if (route.startsWith("/person/")) {
-    const slug = decodeURIComponent(route.slice("/person/".length));
-    location.hash = "#/poet/" + encodeURIComponent(slug);
+  if (route === "/library" || route.startsWith("/person/")) {
+    const personSlug = route.startsWith("/person/")
+      ? decodeURIComponent(route.slice("/person/".length))
+      : null;
+    renderCanonicalLibrary(personSlug).catch(error => {
+      if (!location.hash.startsWith("#/library") && !location.hash.startsWith("#/person/")) return;
+      app.innerHTML = '<section class="resources-page"><h1>ثبت‌نامهٔ کتابخانه بارگیری نشد</h1><p class="empty-detail">' +
+        escapeHTML(error.message) + '</p><div class="resource-links"><a href="#/browse">بازگشت به کتابخانه</a></div></section>';
+      console.error("Canonical library page failed to load.", error);
+    });
     return;
   }
   if (route === "/account" || route.startsWith("/account/")) {
@@ -332,7 +366,7 @@ function renderPoetCard(poet, showCentury = true, showMonogram = true) {
   const unitCount = poemCount || pageCount || otherCount;
   const unitLabel = poemCount > 0 ? "\u0634\u0639\u0631" : pageCount > 0 ? "\u0635\u0641\u062d\u0647" : "\u0648\u0627\u062d\u062f";
   const countLabel = poet.libraryStatus === "awaiting-replacement"
-    ? "<strong>زندگی‌نامه</strong> · نسخهٔ آثار در دست جایگزینی"
+    ? "<strong>زندگی‌نامه</strong> · آثار در دست بازبینی"
     : "<strong>" + numberFa(unitCount) + "</strong> " + unitLabel;
   return `
     <a class="poet-card" href="${profileHref}">
@@ -424,14 +458,18 @@ function renderBrowseHeader() {
       <h2 class="section-title">\u0634\u0627\u0639\u0631\u0627\u0646 \u0648 \u0635\u0627\u062d\u0628\u0627\u0646 \u0622\u062b\u0627\u0631</h2>
       <p class="section-description">${filters.length ? "\u0641\u06cc\u0644\u062a\u0631 \u0641\u0639\u0627\u0644: " + escapeHTML(filters.join(" \u00b7 ")) : "\u0645\u0631\u0648\u0631 \u0641\u0647\u0631\u0633\u062a \u0628\u0631 \u067e\u0627\u06cc\u0647\u0654 \u0642\u0631\u0646 \u0632\u06cc\u0633\u062a \u0648 \u062d\u0631\u0641 \u0646\u0627\u0645."}</p>
     </div>
-    <button class="text-action" type="button" data-clear-filters>\u067e\u0627\u06a9 \u06a9\u0631\u062f\u0646 \u0641\u06cc\u0644\u062a\u0631\u0647\u0627</button>
+    <div class="browse-header-actions">
+      <a class="section-link" href="#/library">\u0641\u0647\u0631\u0633\u062a \u06a9\u0627\u0645\u0644 \u06a9\u062a\u0627\u0628\u062e\u0627\u0646\u0647 \u2190</a>
+      <button class="text-action" type="button" data-clear-filters>\u067e\u0627\u06a9 \u06a9\u0631\u062f\u0646 \u0641\u06cc\u0644\u062a\u0631\u0647\u0627</button>
+    </div>
   </div><div class="poet-grid" id="poetGrid">${renderPoetGrid(visiblePoets())}</div>`;
 }
 
 function renderPoetDirectory() {
   return `<section class="content-section browse-content" id="browsePoets">
     <div class="section-top"><div><h2 class="section-title">مرور بر پایهٔ قرن زیست</h2>
-      <p class="section-description" id="poetBrowseDescription">برای مرور سریع، قرن زیست یا حرف نام را انتخاب کنید.</p></div></div>
+      <p class="section-description" id="poetBrowseDescription">برای مرور سریع، قرن زیست یا حرف نام را انتخاب کنید.</p></div>
+      <a class="section-link" href="#/library">فهرست کامل کتابخانه ←</a></div>
     <div class="poet-alphabet-wrap"><span class="poet-alphabet-label">پرش بر اساس حرف نام</span>
       <nav class="poet-alphabet" id="poetAlphabet" aria-label="فهرست الفبایی شاعران">${renderPoetAlphabet()}</nav></div>
     <div class="century-grid browse-centuries">${renderCenturyCards()}</div>
@@ -528,7 +566,177 @@ function renderBrowse() {
   renderHome({scrollToPoets:true});
 }
 
-function renderPoet(slug) {
+function canonicalPersonForSlug(library, slug) {
+  if (!library || !slug) return null;
+  return (library.people || []).find(person =>
+    person.slug === slug ||
+    person.id === slug ||
+    person.id === "person:" + slug ||
+    (person.works || []).some(work =>
+      (work.editions || []).some(edition => edition.slug === slug || edition.id === slug)
+    )
+  ) || null;
+}
+
+function canonicalEditionReadingHref(person, edition) {
+  if (!edition?.slug) return person?.profileHref || "#/library";
+  if (person?.origin === "ganjoor") return "#/poet/" + encodeURIComponent(person.slug);
+  if (edition.bibliographicOnly) return "#/read/" + encodeURIComponent(edition.slug) + "/1";
+  return "#/poet/" + encodeURIComponent(edition.slug);
+}
+
+function canonicalPersonReadingHref(person) {
+  for (const work of person?.works || []) {
+    for (const edition of work.editions || []) {
+      if (!edition.bibliographicOnly) return canonicalEditionReadingHref(person, edition);
+    }
+  }
+  return person?.profileHref || "#/browse";
+}
+
+function publicWorkTitle(value) {
+  return String(value || "")
+    .replace(/\s+—\s+(?:نسخه|چاپ|تفکیک)[\s\S]*$/u, "")
+    .replace(/\s+در\s+گنجور$/u, "")
+    .trim() || "اثر بدون عنوان";
+}
+
+function canonicalPersonPoemCount(person) {
+  const direct = Number(person?.counts?.poemCount || 0);
+  if (direct) return direct;
+  return (person?.works || []).reduce((sum, work) =>
+    sum + (work.editions || []).reduce((inner, edition) =>
+      inner + Number(edition.search?.poemCount || edition.counts?.poemCount || edition.poemCount || 0), 0), 0);
+}
+
+function canonicalPersonWorks(person) {
+  return (person?.works || []).map(work => {
+    const editions = (work.editions || []).filter(edition => edition?.slug);
+    const edition = editions.find(item => !item.bibliographicOnly) || editions[0] || null;
+    const poemCount = editions.reduce((sum, item) =>
+      sum + Number(item.search?.poemCount || item.counts?.poemCount || item.poemCount || 0), 0);
+    return {
+      title: publicWorkTitle(work.title || edition?.bookTitle),
+      href: edition ? canonicalEditionReadingHref(person, edition) : (person?.profileHref || "#/library"),
+      poemCount
+    };
+  });
+}
+
+function renderCanonicalPerson(library, person) {
+  const poemCount = canonicalPersonPoemCount(person);
+  const aliases = (person.aliases || []).filter(Boolean);
+  const facts = [
+    ["نام کامل", person.fullName],
+    ["کنیه/تخلص", person.nickname],
+    ["زادگاه", person.birthPlace],
+    ["درگذشت", person.deathPlace],
+    ["قرن", person.birthCenturyHijri ? centuryName(person.birthCenturyHijri) : ""]
+  ].filter(([, value]) => value);
+  const works = canonicalPersonWorks(person);
+  const worksMarkup = works.map(work =>
+    '<a class="library-work-card" href="' + escapeHTML(work.href) + '">' +
+      '<strong>' + escapeHTML(work.title) + '</strong>' +
+      (work.poemCount ? '<small>' + numberFa(work.poemCount) + ' شعر</small>' : '') +
+      '<span>خوانش ←</span>' +
+    '</a>'
+  ).join("");
+  app.innerHTML = '<section class="resources-page library-page" aria-labelledby="canonicalPersonTitle">' +
+    '<header class="resources-hero library-hero">' +
+      '<span class="resources-eyebrow">کتابخانه</span>' +
+      '<h1 id="canonicalPersonTitle">' + escapeHTML(person.name) + '</h1>' +
+      (aliases.length ? '<p class="library-aliases">نام‌های دیگر: ' + aliases.map(escapeHTML).join("، ") + '</p>' : '') +
+      '<p>' + escapeHTML(person.biography || person.fullName || "زندگی‌نامه در کتابخانه موجود نیست.") + '</p>' +
+      '<div class="resources-meta"><span>' + numberFa(person.workCount || person.works?.length || 0) + ' اثر</span>' +
+        (poemCount ? '<span>' + numberFa(poemCount) + ' شعر ثبت‌شده</span>' : '') + '</div>' +
+      '<div class="resource-links"><a href="' + escapeHTML(canonicalPersonReadingHref(person)) + '">بازکردن پروندهٔ خوانش ←</a>' +
+        '<a href="#/library">همهٔ شاعران و صاحبان آثار</a></div>' +
+    '</header>' +
+    (facts.length ? '<section class="library-facts">' + facts.map(([label, value]) =>
+      '<div><span>' + escapeHTML(label) + '</span><strong>' + escapeHTML(value) + '</strong></div>').join("") +
+      '</section>' : '') +
+    '<section class="resources-section library-detail-section">' +
+      '<div class="resources-section-heading"><div><span class="resources-kicker">آثار</span>' +
+        '<h2>آثار در دسترس</h2><p>برای خواندن هر اثر، پیوند آن را باز کنید.</p></div></div>' +
+      (worksMarkup ? '<div class="library-work-grid">' + worksMarkup + '</div>' :
+        '<p class="empty-detail">اثری برای این شخص ثبت نشده است.</p>') +
+    '</section></section>';
+  window.scrollTo(0,0);
+}
+
+async function renderCanonicalLibrary(personSlug = null) {
+  const expectedHash = personSlug
+    ? "#/person/" + encodeURIComponent(personSlug)
+    : "#/library";
+  const library = await loadCanonicalLibrary();
+  if (location.hash !== expectedHash && !location.hash.startsWith(expectedHash + "?")) return;
+  if (personSlug) {
+    const person = canonicalPersonForSlug(library, personSlug);
+    if (!person) {
+      app.innerHTML = '<section class="resources-page"><header class="resources-hero"><h1>شخص در کتابخانه پیدا نشد</h1>' +
+        '<p>این شناسه در کتابخانه ثبت نشده است.</p><div class="resource-links">' +
+        '<a href="#/library">بازگشت به کتابخانه</a></div></header></section>';
+      return;
+    }
+    renderCanonicalPerson(library, person);
+    return;
+  }
+  const stats = library.statistics || {};
+  const people = [...(library.people || [])].sort((a, b) =>
+    String(a.name || "").localeCompare(String(b.name || ""), "fa"));
+  const cards = people.map(person => {
+    const search = [
+      person.name, person.nickname, person.fullName, person.slug,
+      ...(person.aliases || [])
+    ].filter(Boolean).join(" ");
+    const workCount = Number(person.workCount || person.works?.length || 0);
+    const poemCount = canonicalPersonPoemCount(person);
+    return '<a class="library-person-card" href="#/person/' + encodeURIComponent(person.slug) + '"' +
+      ' data-library-person data-search="' + escapeHTML(norm(search)) + '">' +
+      '<strong>' + escapeHTML(person.name) + '</strong>' +
+      (person.nickname && norm(person.nickname) !== norm(person.name)
+        ? '<small>' + escapeHTML(person.nickname) + '</small>' : '') +
+      '<span class="library-person-stats">' + numberFa(workCount) + ' اثر' +
+        (poemCount ? ' · ' + numberFa(poemCount) + ' شعر' : '') + '</span>' +
+    '</a>';
+  }).join("");
+  app.innerHTML = '<section class="resources-page library-page" aria-labelledby="canonicalLibraryTitle">' +
+    '<header class="resources-hero library-hero">' +
+      '<span class="resources-eyebrow">کتابخانه</span>' +
+      '<h1 id="canonicalLibraryTitle">شاعران و صاحبان آثار</h1>' +
+      '<p>فهرست شاعران و صاحبان آثاری که متن آن‌ها برای خواندن در کتابخانه در دسترس است. برای دیدن آثار هر نام، پروندهٔ آن را باز کنید.</p>' +
+      '<div class="resources-meta"><span>' + numberFa(stats.personCount || 0) + ' شخص</span>' +
+        '<span>' + numberFa(stats.workCount || 0) + ' اثر</span>' +
+        '<span>' + numberFa(stats.poemCount || 0) + ' شعر</span></div>' +
+      '<div class="resource-links"><a href="#/browse">مرور خوانشی شاعران ←</a></div>' +
+    '</header>' +
+    '<section class="resources-section library-directory">' +
+      '<div class="resources-section-heading"><div><span class="resources-kicker">فهرست کتابخانه</span>' +
+        '<h2>شاعران و صاحبان آثار</h2><p>برای خواندن آثار، پروندهٔ هر شخص را باز کنید.</p></div>' +
+        '<span class="notice-tag" id="libraryVisibleCount">' + numberFa(people.length) + ' شخص</span></div>' +
+      '<div class="library-toolbar"><input id="libraryFilter" type="search" placeholder="جستجو در نام، تخلص، نام کامل یا شناسه…" autocomplete="off" aria-label="جستجو در کتابخانه"></div>' +
+      '<div class="library-person-grid" id="libraryPersonGrid">' + cards + '</div>' +
+      '<p class="empty-detail" id="libraryEmpty" hidden>شخصی با این مشخصات پیدا نشد.</p>' +
+    '</section></section>';
+  const input = document.getElementById("libraryFilter");
+  const count = document.getElementById("libraryVisibleCount");
+  const empty = document.getElementById("libraryEmpty");
+  const applyFilter = () => {
+    const needle = norm(input?.value || "");
+    let visible = 0;
+    document.querySelectorAll("[data-library-person]").forEach(card => {
+      const show = !needle || String(card.dataset.search || "").includes(needle);
+      card.hidden = !show;
+      if (show) visible++;
+    });
+    if (count) count.textContent = numberFa(visible) + " شخص";
+    if (empty) empty.hidden = visible !== 0;
+  };
+  input?.addEventListener("input", applyFilter);
+  window.scrollTo(0,0);
+}
+
+async function renderPoet(slug) {
   const poet = catalogue.poets.find(item => item.slug === slug);
   if (!poet) {
     app.innerHTML = `<section class="error-card"><h2>\u067e\u0631\u0648\u0646\u062f\u0647 \u067e\u06cc\u062f\u0627 \u0646\u0634\u062f</h2><p>\u0627\u06cc\u0646 \u0634\u0627\u0639\u0631 \u062f\u0631 \u0641\u0647\u0631\u0633\u062a \u06a9\u062a\u0627\u0628\u062e\u0627\u0646\u0647 \u0648\u062c\u0648\u062f \u0646\u062f\u0627\u0631\u062f.</p><a class="btn-secondary" href="#/browse">\u0628\u0627\u0632\u06af\u0634\u062a \u0628\u0647 \u0641\u0647\u0631\u0633\u062a \u0634\u0627\u0639\u0631\u0627\u0646</a></section>`;
@@ -586,14 +794,8 @@ function renderPoet(slug) {
       const bibliographic = edition.bibliographicOnly === true || work.status === "bibliographic-only";
       return [{
         title: work.title,
-        meta: bibliographic ? "ثبت کتاب‌شناختی؛ بدون متن کامل منظومه" : numberFa(edition.unitCount || 0) + " " + (edition.unitLabel || "واحد"),
-        href: "#/read/" + encodeURIComponent(edition.slug) + "/1",
-        description: work.note || edition.note || "",
-        children: bibliographic ? [
-          {title:"فهرست نسخهٔ خطی دهخدا، شمارهٔ ۶",meta:"نسخه‌شناسی",externalUrl:"https://fahares.net/manuscripts/261411-لسان-الغیب-لغت-نامه-دهخدا-6"},
-          {title:"مشخصات چاپ ۱۳۴۴ش",meta:"CiNii",externalUrl:"https://ci.nii.ac.jp/ncid/BA69804778"},
-          {title:"مقالهٔ هویت واقعی عطار تونی",meta:"DOI",externalUrl:"https://doi.org/10.22081/jap.2020.69521"}
-        ] : []
+        meta: bibliographic ? "متن کامل در دسترس نیست" : numberFa(edition.unitCount || 0) + " " + (edition.unitLabel || "واحد"),
+        href: "#/read/" + encodeURIComponent(edition.slug) + "/1"
       }];
     });
   window.PoetProfile?.render({
@@ -604,93 +806,21 @@ function renderPoet(slug) {
     biography: poet.biography,
     lifeFacts,
     workCountLabel: curatedPerson
-      ? numberFa(curatedPerson.workCount || curatedPerson.works?.length || 0) + " اثر مستقل · " +
+      ? numberFa(curatedPerson.workCount || curatedPerson.works?.length || 0) + " اثر · " +
         numberFa(poet.counts?.poemCount || 0) + " " + unitLabel
       : (poet.counts?.poemCount != null ? `${numberFa(poet.counts.poemCount)} ${unitLabel}` : ""),
     works: [...poetWorks, ...supplementalWorks]
   });
 }
 
-function renderCuratedLibrary(personSlug = null) {
-  const library = catalogue.curatedLibrary;
-  const allPeople = Array.isArray(library?.people) ? library.people : [];
-  const people = personSlug ? allPeople.filter(person => person.slug === personSlug) : allPeople;
-  if (personSlug && !people.length) {
-    app.innerHTML = '<section class="resources-page"><header class="resources-hero"><h1>\u067e\u0631\u0648\u0646\u062f\u0647\u0654 \u0634\u062e\u0635 \u067e\u06cc\u062f\u0627 \u0646\u0634\u062f</h1><p>\u0627\u06cc\u0646 \u0634\u0646\u0627\u0633\u0647 \u062f\u0631 \u0641\u0647\u0631\u0633\u062a \u0645\u0646\u0627\u0628\u0639 \u0645\u0633\u062a\u0642\u0644 \u062b\u0628\u062a \u0646\u0634\u062f\u0647 \u0627\u0633\u062a.</p><div class="resource-links"><a href="#/library">\u0628\u0627\u0632\u06af\u0634\u062a \u0628\u0647 \u06a9\u062a\u0627\u0628\u062e\u0627\u0646\u0647\u0654 \u0645\u0646\u0627\u0628\u0639 \u0645\u0633\u062a\u0642\u0644</a></div></header></section>';
-    return;
-  }
-  const stats = library?.statistics || {};
-  const numberOfWorks = person => (person.works || []).length;
-  const numberOfEditions = person => (person.works || []).reduce((sum, work) => sum + (work.editions || []).length, 0);
-  const workMarkup = work => {
-    const editionMarkup = (work.editions || []).map(edition => {
-      const allowed = edition.publicRedistributionAllowed === true;
-      const bibliographic = edition.bibliographicOnly === true || edition.sourceFormat === "bibliographic-record";
-      const editionNote = bibliographic
-        ? (edition.note || "این مدخل فقط شناسنامهٔ کتاب‌شناختی دارد؛ متن کامل منظومه در بسته وارد نشده است.")
-        : (allowed ? "اجازهٔ بازنشر عمومی در شناسنامه ثبت شده است." : "بازنشر عمومی تأیید نشده؛ این نسخه در وضعیت استفادهٔ محلی/محدود نگهداری می‌شود.");
-      const editionLinks = bibliographic
-        ? (edition.readerUrl ? '<a href="#/read/' + encodeURIComponent(edition.slug) + '/1">مشاهدهٔ شناسنامهٔ داخلی ←</a>' : '') +
-          (edition.sourceUrl ? '<a href="' + escapeHTML(edition.sourceUrl) + '" target="_blank" rel="noopener noreferrer">مشاهدهٔ رکورد نسخه‌شناختی ↗</a>' : '')
-        : '<a href="#/poet/' + encodeURIComponent(edition.slug) + '">بازکردن پرونده و خوانش این نسخه ←</a>';
-      return '<article class="resource-card">' +
-        '<div class="resource-card-top"><span class="resource-index">' + numberFa(edition.editionNumber || 1) + '</span><span class="resource-tag">' + escapeHTML(edition.label || "نسخهٔ ثبت‌شده") + '</span></div>' +
-        '<h4>' + escapeHTML(edition.bookTitle || work.title) + '</h4>' +
-        '<div class="resource-facts"><span>' + (bibliographic ? "شناسنامهٔ کتاب‌شناختی" : numberFa(edition.unitCount || 0) + " " + escapeHTML(edition.unitLabel || "واحد")) + '</span><span>' + (bibliographic ? "متن کامل درج نشده" : "خوانش یکپارچه") + '</span></div>' +
-        '<p class="resource-footnote">' + escapeHTML(editionNote) + '</p>' +
-        '<div class="resource-links">' + editionLinks + '</div>' +
-        '</article>';
-    }).join("");
-    const editionCount = Number(work.editionCount || 0);
-    const editionsBlock = editionCount
-      ? '<div class="resources-grid">' + editionMarkup + '</div>'
-      : '<div class="resource-card curated-library-bibliographic"><p class="resource-footnote">' + escapeHTML(work.note || "این اثر به‌صورت کتاب‌شناختی ثبت شده و متن دیجیتال آن در دسترس نیست.") + '</p></div>';
-    const workStatus = editionCount ? numberFa(editionCount) + ' نسخه' : "ثبت کتاب‌شناختی";
-    return '<section class="curated-library-work"><div class="resources-section-heading"><div><span class="resources-kicker">اثر مستقل · ' + escapeHTML(work.kind || "اثر") + '</span><h3>' + escapeHTML(work.title) + '</h3></div><span class="notice-tag">' + workStatus + '</span></div>' +
-      editionsBlock + '</section>';
-  };
-  const peopleMarkup = people.map(person => {
-    const life = person.birthYearHijri ? "\u0632\u0627\u062f\u0631\u0648\u0632: " + numberFa(person.birthYearHijri) + " \u0647\u0640.\u0642" : "\u062a\u0627\u0631\u06cc\u062e \u0632\u0646\u062f\u06af\u06cc \u062f\u0631 \u0645\u0646\u0628\u0639 \u062b\u0628\u062a \u0646\u0634\u062f\u0647";
-    return '<article class="resource-card resource-card-primary curated-library-person" id="person-' + escapeHTML(person.slug) + '">' +
-      '<div class="resource-card-top"><span class="resource-index">\u0634\u062e\u0635</span><span class="resource-tag">' + numberFa(numberOfWorks(person)) + ' \u0627\u062b\u0631 \u00b7 ' + numberFa(numberOfEditions(person)) + ' \u0646\u0633\u062e\u0647</span></div>' +
-      '<h2><a href="#/person/' + encodeURIComponent(person.slug) + '">' + escapeHTML(person.name) + '</a></h2>' +
-      '<p>' + escapeHTML(person.nickname || person.fullName || "") + ' \u00b7 ' + escapeHTML(life) + '</p>' +
-      (person.biography ? '<p>' + escapeHTML(person.biography) + '</p>' : '') +
-      '<div class="curated-library-works">' + (person.works || []).map(workMarkup).join("") + '</div></article>';
-  }).join("");
-  const selected = personSlug ? people[0] : null;
-  app.innerHTML = '<section class="resources-page curated-library-page" aria-labelledby="curatedLibraryTitle">' +
-    '<header class="resources-hero"><span class="resources-eyebrow">\u0641\u0647\u0631\u0633\u062a \u0646\u0633\u062e\u0647\u200c\u0647\u0627\u06cc \u0645\u0633\u062a\u0642\u0644 \u00b7 \u0645\u062f\u0644 \u0634\u062e\u0635\u060c \u0627\u062b\u0631 \u0648 \u0646\u0633\u062e\u0647</span>' +
-    '<h1 id="curatedLibraryTitle">' + (selected ? escapeHTML(selected.name) : "\u06a9\u062a\u0627\u0628\u062e\u0627\u0646\u0647\u0654 \u0645\u0646\u0627\u0628\u0639 \u0645\u0633\u062a\u0642\u0644") + '</h1>' +
-    '<p>' + (selected ? "\u062f\u0631 \u0627\u06cc\u0646 \u067e\u0631\u0648\u0646\u062f\u0647\u060c \u0622\u062b\u0627\u0631 \u0634\u062e\u0635 \u0648 \u0646\u0633\u062e\u0647\u200c\u0647\u0627\u06cc \u062f\u06cc\u062c\u06cc\u062a\u0627\u0644 \u06cc\u0627 \u0686\u0627\u067e\u06cc \u0647\u0631 \u0627\u062b\u0631 \u062c\u062f\u0627\u06af\u0627\u0646\u0647 \u062b\u0628\u062a \u0634\u062f\u0647\u200c\u0627\u0646\u062f." : "\u0627\u06cc\u0646 \u0628\u062e\u0634 \u0645\u0646\u0627\u0628\u0639\u06cc \u0631\u0627 \u06a9\u0647 \u0645\u0633\u062a\u0642\u0644 \u0627\u0632 \u067e\u06cc\u06a9\u0631\u0647\u0654 \u06af\u0646\u062c\u0648\u0631 \u0648\u0627\u0631\u062f \u06a9\u062a\u0627\u0628\u062e\u0627\u0646\u0647 \u0634\u062f\u0647\u200c\u0627\u0646\u062f\u060c \u062f\u0631 \u0633\u0647 \u0633\u0637\u062d \u0634\u062e\u0635\u060c \u0627\u062b\u0631 \u0648 \u0646\u0633\u062e\u0647 \u0646\u06af\u0647\u062f\u0627\u0631\u06cc \u0645\u06cc\u200c\u06a9\u0646\u062f.") + '</p>' +
-    '<div class="resources-meta"><span>' + numberFa(stats.personCount || 0) + ' \u0634\u062e\u0635</span><span>' + numberFa(stats.workCount || 0) + ' \u0627\u062b\u0631</span><span>' + numberFa(stats.editionCount || 0) + ' \u0646\u0633\u062e\u0647</span></div>' +
-    (selected ? '<div class="resource-links"><a href="#/library">\u2190 \u0628\u0627\u0632\u06af\u0634\u062a \u0628\u0647 \u0647\u0645\u0647\u0654 \u0627\u0634\u062e\u0627\u0635</a></div>' : '') +
-    '</header><section class="resources-section" id="curated-library-entries">' +
-    '<div class="resources-section-heading"><div><span class="resources-kicker">CURATED COLLECTION</span><h2>' + (selected ? "\u0622\u062b\u0627\u0631 \u0648 \u0646\u0633\u062e\u0647\u200c\u0647\u0627" : "\u0627\u0634\u062e\u0627\u0635 \u0648 \u0622\u062b\u0627\u0631 \u062b\u0628\u062a\u200c\u0634\u062f\u0647") + '</h2></div>' +
-    '<p>\u0647\u0631 \u0646\u0633\u062e\u0647 \u0634\u0646\u0627\u0633\u0647\u0654 \u0645\u0633\u062a\u0642\u0644\u060c \u0645\u0634\u062e\u0635\u0627\u062a \u0645\u0646\u0628\u0639 \u0648 \u0648\u0636\u0639\u06cc\u062a \u0628\u0627\u0632\u0646\u0634\u0631 \u062e\u0648\u062f\u0634 \u0631\u0627 \u062f\u0627\u0631\u062f\u061b \u0646\u0633\u062e\u0647\u200c\u0647\u0627 \u0628\u0627 \u0647\u0645 \u0627\u062f\u063a\u0627\u0645 \u06cc\u0627 \u062f\u0648\u0628\u0627\u0631\u0647\u200c\u0634\u0645\u0627\u0631\u06cc \u0646\u0645\u06cc\u200c\u0634\u0648\u0646\u062f.</p></div>' +
-    '<div class="resources-grid curated-library-people">' + peopleMarkup + '</div></section></section>';
-  app.focus({preventScroll:true});
-}
-
 async function renderResources() {
   const routeAtStart = location.hash;
-  const [curatedResponse, inventoryResponse] = await Promise.all([
-    fetch("./data/curated-library.json", {cache:"no-cache"}),
-    fetch("./data/resources-inventory.json", {cache:"no-cache"})
-  ]);
-  if (!curatedResponse.ok || !inventoryResponse.ok) throw new Error("بارگذاری منابع و کتاب‌شناسی ناموفق بود.");
-  const curatedLibrary = await curatedResponse.json();
+  const inventoryResponse = await fetch("./data/resources-inventory.json", {cache:"no-cache"});
+  if (!inventoryResponse.ok) throw new Error("بارگذاری منابع و کتاب‌شناسی ناموفق بود.");
   const inventory = await inventoryResponse.json();
   if (location.hash !== routeAtStart) return;
   const externalLink = (label, url) => '<a class="resources-compact-link" href="' + escapeHTML(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(label) + '</a>';
-  const independentSources = (curatedLibrary.people || []).map(person => {
-    const name = String(person.name || "").trim();
-    const editionSlug = person.preferredEditionSlug || person.works?.[0]?.editions?.[0]?.slug || person.slug;
-    if (!name) return "";
-    if (!editionSlug) return escapeHTML(name);
-    return '<a class="resources-compact-link" href="#/poet/' + encodeURIComponent(editionSlug) + '">' + escapeHTML(name) + '</a>';
-  }).filter(Boolean).join("، ");
-  const groupsMarkup = (inventory.groups || []).map((group, index) => {
+  const groupsMarkup = (inventory.groups || []).map(group => {
     const rows = (group.items || []).map(item =>
       '<li class="resources-tool-row"><span class="resources-tool-copy">' +
         (item.url ? externalLink(item.name, item.url) : '<strong>' + escapeHTML(item.name) + '</strong>') +
@@ -698,10 +828,7 @@ async function renderResources() {
         (item.status ? '<small class="resources-tool-status">' + escapeHTML(item.status) + '</small>' : '') +
       '</li>'
     ).join("");
-    let note = escapeHTML(group.note || "");
-    if (index === 0) note += '<br><strong>نسخه‌های مستقل ثبت‌شده:</strong> ' +
-      (independentSources || "منبع مستقلی در کاتالوگ ثبت نشده است.") +
-      '<br>پیوندهای داخلی هر نام به پرونده و نسخهٔ همان منبع در کتابخانه می‌روند.';
+    const note = escapeHTML(group.note || "");
     return '<section class="resources-compact-group"><h2>' + escapeHTML(group.title || "") +
       '</h2><ul class="resources-tool-list">' + rows + '</ul>' +
       (note ? '<p class="resources-group-note">' + note + '</p>' : '') + '</section>';
@@ -745,11 +872,172 @@ function submitGlobalSearch(event) {
   location.hash = nextRoute;
 }
 
+let globalSuggestionTimer = null;
+let globalSuggestionItems = [];
+let globalSuggestionIndex = -1;
+const GLOBAL_SUGGESTION_LIMIT = 7;
+
+function globalSuggestionHost() {
+  const form = document.getElementById("globalSearchForm");
+  if (!form) return null;
+  let host = document.getElementById("globalSearchSuggestions");
+  if (!host) {
+    host = document.createElement("div");
+    host.id = "globalSearchSuggestions";
+    host.className = "global-search-suggestions";
+    host.setAttribute("role", "listbox");
+    host.setAttribute("aria-label", "پیشنهاد واژه");
+    host.hidden = true;
+    form.appendChild(host);
+  }
+  return host;
+}
+
+function hideGlobalSearchSuggestions() {
+  const host = document.getElementById("globalSearchSuggestions");
+  const input = document.getElementById("globalSearchInput");
+  if (host) {
+    host.hidden = true;
+    host.innerHTML = "";
+  }
+  input?.setAttribute("aria-expanded", "false");
+  globalSuggestionItems = [];
+  globalSuggestionIndex = -1;
+}
+
+function updateGlobalSuggestionActive() {
+  const host = document.getElementById("globalSearchSuggestions");
+  if (!host) return;
+  host.querySelectorAll("[data-global-suggestion-index]").forEach(button => {
+    const active = Number(button.dataset.globalSuggestionIndex) === globalSuggestionIndex;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  const input = document.getElementById("globalSearchInput");
+  const active = host.querySelector('[data-global-suggestion-index="' + globalSuggestionIndex + '"]');
+  if (input && active) input.setAttribute("aria-activedescendant", active.id);
+  else input?.removeAttribute("aria-activedescendant");
+}
+
+async function renderGlobalSearchSuggestions() {
+  const input = document.getElementById("globalSearchInput");
+  const host = globalSuggestionHost();
+  if (!input || !host) return;
+  const value = input.value;
+  const match = value.match(/(\S+)\s*$/u);
+  const prefix = match ? match[1] : "";
+  if (!prefix || prefix.length < 2 || !window.JanparvarSearchV2?.suggest) {
+    hideGlobalSearchSuggestions();
+    return;
+  }
+  let items = [];
+  try {
+    items = await window.JanparvarSearchV2.suggest(prefix, GLOBAL_SUGGESTION_LIMIT);
+  } catch {
+    hideGlobalSearchSuggestions();
+    return;
+  }
+  if (document.getElementById("globalSearchInput") !== input || input.value !== value) return;
+  if (!Array.isArray(items) || !items.length) {
+    hideGlobalSearchSuggestions();
+    return;
+  }
+  globalSuggestionItems = items;
+  globalSuggestionIndex = -1;
+  host.innerHTML = '<div class="global-search-suggestions-head"><span>پیشنهاد واژه</span><small>واژه‌نامهٔ کتابخانه</small></div>' +
+    items.map((item, index) =>
+      '<button type="button" class="global-search-suggestion" id="globalSearchSuggestion' + index + '"' +
+        ' role="option" aria-selected="false" data-global-suggestion-index="' + index + '">' +
+        '<span class="global-search-suggestion-term">' + escapeHTML(item.term) + '</span>' +
+        '<small>' + numberFa(item.documentFrequency) + ' واحد</small>' +
+      '</button>'
+    ).join("");
+  host.hidden = false;
+  input.setAttribute("aria-expanded", "true");
+}
+
+function scheduleGlobalSearchSuggestions() {
+  clearTimeout(globalSuggestionTimer);
+  globalSuggestionTimer = setTimeout(renderGlobalSearchSuggestions, 180);
+}
+
+function moveGlobalSuggestion(delta) {
+  if (!globalSuggestionItems.length) return false;
+  const host = document.getElementById("globalSearchSuggestions");
+  if (!host || host.hidden) return false;
+  const length = globalSuggestionItems.length;
+  if (globalSuggestionIndex < 0) globalSuggestionIndex = delta > 0 ? 0 : length - 1;
+  else globalSuggestionIndex = (globalSuggestionIndex + delta + length) % length;
+  updateGlobalSuggestionActive();
+  return true;
+}
+
+function applyGlobalSuggestion(term) {
+  const input = document.getElementById("globalSearchInput");
+  if (!input || !term) return;
+  const value = input.value;
+  const match = value.match(/(\S+)\s*$/u);
+  const base = match ? value.slice(0, match.index) : value;
+  input.value = base + term;
+  hideGlobalSearchSuggestions();
+  input.focus();
+  submitGlobalSearch();
+}
+
+function selectActiveGlobalSuggestion() {
+  if (globalSuggestionIndex < 0) return false;
+  const item = globalSuggestionItems[globalSuggestionIndex];
+  if (!item) return false;
+  applyGlobalSuggestion(item.term);
+  return true;
+}
+
 function initGlobalSearch() {
   const form = document.getElementById("globalSearchForm");
   const input = document.getElementById("globalSearchInput");
   if (!form || !input) return;
-  form.addEventListener("submit", submitGlobalSearch);
+  const host = globalSuggestionHost();
+  input.setAttribute("aria-autocomplete", "list");
+  input.setAttribute("aria-controls", "globalSearchSuggestions");
+  input.setAttribute("aria-expanded", "false");
+  form.addEventListener("submit", event => {
+    hideGlobalSearchSuggestions();
+    submitGlobalSearch(event);
+  });
+  input.addEventListener("input", scheduleGlobalSearchSuggestions);
+  input.addEventListener("keydown", event => {
+    if (event.key === "Escape" && globalSuggestionItems.length) {
+      hideGlobalSearchSuggestions();
+      event.preventDefault();
+      return;
+    }
+    if (event.key === "ArrowDown" && moveGlobalSuggestion(1)) {
+      event.preventDefault();
+      return;
+    }
+    if (event.key === "ArrowUp" && moveGlobalSuggestion(-1)) {
+      event.preventDefault();
+      return;
+    }
+    if (event.key === "Enter" && !event.isComposing && selectActiveGlobalSuggestion()) {
+      event.preventDefault();
+    }
+  });
+  input.addEventListener("blur", () => {
+    setTimeout(() => {
+      if (document.activeElement !== input) hideGlobalSearchSuggestions();
+    }, 120);
+  });
+  host.addEventListener("mousedown", event => event.preventDefault());
+  host.addEventListener("click", event => {
+    const button = event.target.closest("[data-global-suggestion-index]");
+    if (!button) return;
+    const item = globalSuggestionItems[Number(button.dataset.globalSuggestionIndex)];
+    if (item) applyGlobalSuggestion(item.term);
+  });
+  document.addEventListener("click", event => {
+    if (!event.target.closest("#globalSearchForm")) hideGlobalSearchSuggestions();
+  });
   // Global search runs only when the user explicitly submits the form.
   syncGlobalSearchFromLocation();
 }

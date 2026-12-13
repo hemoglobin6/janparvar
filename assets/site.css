@@ -436,9 +436,6 @@ button{color:inherit}
 .reader-comment small{font-size:9px;color:var(--gold)}
 .reader-comment p{margin:2px 0 0;white-space:pre-line}
 .reader-band-label{font-family:var(--font-ui);font-size:10px;color:var(--gold);text-align:center;margin:19px 0 12px}
-.reader-poem-source{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--reader-rule);margin-top:28px;padding-top:13px;font-family:var(--font-ui);font-size:9px;color:var(--reader-muted)}
-.reader-poem-source a{color:var(--teal)}
-.reader-page[data-reading-theme="dark"] .reader-poem-source a{color:#9ac8bd}
 .reader-page-note{font-family:var(--font-ui);font-size:9px;line-height:1.9;color:var(--reader-muted);margin:10px 0 0;text-align:center}
 .reader-prev-next{display:grid;grid-template-columns:1fr minmax(140px,.65fr) 1fr;gap:10px;margin:18px 0 55px}
 .reader-neighbor{min-width:0;min-height:67px;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:10px 14px;background:var(--paper);border:1px solid var(--line);border-radius:13px}
@@ -482,7 +479,6 @@ button{color:inherit}
   .reader-poem-body{font-size:18px!important;line-height:2.1!important}
   .reader-comment{color:#444!important;background:#f7f7f7!important;break-inside:avoid}
   .reader-stanza{break-inside:avoid}
-  .reader-poem-source a{color:#333!important}
   .reader-page-note{color:#555!important}
 }
 
@@ -997,7 +993,8 @@ button{color:inherit}
 .research-synset-lemmas{display:flex;flex-wrap:wrap;gap:6px}
 .research-synonym-chip{min-height:34px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);font:inherit;font-size:11px;cursor:pointer}
 .research-synonym-chip:hover:not(:disabled){border-color:var(--teal);background:var(--paper-2)}
-.research-synonym-chip:focus-visible{outline:3px solid color-mix(in srgb,var(--teal) 35%,transparent);outline-offset:2px}.research-synonym-chip.is-query{border-color:var(--teal);background:var(--gold-soft);color:var(--teal-dark);font-weight:700}
+.research-synonym-chip:focus-visible{outline:3px solid color-mix(in srgb,var(--teal) 35%,transparent);outline-offset:2px}
+.research-synonym-chip.is-query{border-color:var(--teal);background:var(--gold-soft);color:var(--teal-dark);font-weight:700}
 .research-synonym-chip:disabled{cursor:default;opacity:1}
 .research-synset-id{display:block;margin-top:9px;color:var(--muted);font:9px ui-monospace,monospace;direction:ltr;text-align:left}
 .research-synonym-empty{display:grid;gap:5px;margin:14px 0;padding:15px;border:1px dashed var(--line-strong);border-radius:12px;color:var(--muted);font-size:10px;line-height:1.9}
@@ -1996,7 +1993,8 @@ button{color:inherit}
 .linguistic-empty{color:var(--muted)}
 .linguistic-table .linguistic-offset{direction:ltr;unicode-bidi:isolate;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
 .linguistic-unavailable{margin:12px;padding:10px 12px;border-right:3px solid var(--gold);border-radius:8px;background:var(--paper-2);font-size:10px;line-height:1.9;color:var(--muted)}
-.linguistic-unavailable strong{color:var(--ink)}.linguistic-warnings{margin:12px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--paper)}
+.linguistic-unavailable strong{color:var(--ink)}
+.linguistic-warnings{margin:12px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--paper)}
 .linguistic-warnings summary{cursor:pointer;font-size:10px;font-weight:700;color:var(--ink)}
 .linguistic-warnings ul{margin:8px 0 0;padding:0 17px 0 0}
 .linguistic-warnings li{margin:5px 0;color:var(--muted);font-size:10px;line-height:1.85}
@@ -2995,7 +2993,8 @@ button{color:inherit}
   .home-hero--gateway .home-destination-copy small{font-size:8px}
 }
 @media(max-width:540px){
-  .home-hero--gateway{    margin-top:14px;
+  .home-hero--gateway{
+    margin-top:14px;
     padding:19px 12px 12px;
     border-radius:18px;
   }
@@ -3048,7 +3047,6 @@ button{color:inherit}
 #app .curated-poem-on-page .reader-poem-body{padding:0}
 #app .curated-poetry-stanza{margin:0 0 12px}
 #app .curated-poetry-stanza:last-child{margin-bottom:0}
-#app .curated-reading-page .reader-poem-source{margin-top:22px}
 #app .curated-prose-paragraph{margin:0 0 14px}
 #app .curated-no-text{color:var(--reader-muted);font:11px/2 var(--font-ui)}
 #app .curated-profile-hero .profile-facts .fact-card{min-width:0}
@@ -3994,7 +3992,8 @@ body:has(#linguisticOutput:not([hidden])) .site-footer{display:none}
   display:flex;align-items:center;justify-content:center;gap:12px;
   padding:9px 0;font-size:12px;
 }
-#app .poetry-rhyme-result strong{font-size:19px;color:var(--accent,#8b4b35)}#app .poetry-tools-pagination{
+#app .poetry-rhyme-result strong{font-size:19px;color:var(--accent,#8b4b35)}
+#app .poetry-tools-pagination{
   display:flex;align-items:center;justify-content:center;gap:10px;
   padding-top:12px;margin-top:8px;border-top:1px solid var(--line,#d8d0c1);
 }
@@ -4019,9 +4018,6 @@ body:has(#linguisticOutput:not([hidden])) .site-footer{display:none}
   border-color:var(--line)!important;
   --reader-muted:var(--muted);
   --reader-rule:var(--line);
-}
-:root[data-theme="dark"] #app .reader-page[data-reading-theme="dark"] .reader-poem-source a{
-  color:var(--link);
 }
 
 /* Source edition reader: section-based Word imports (e.g. Sohbat Lari). */
@@ -4127,6 +4123,49 @@ body:has(#linguisticOutput:not([hidden])) .site-footer{display:none}
 .source-intake-item>code{display:block;direction:ltr;text-align:left;overflow-wrap:anywhere;color:var(--muted)}
 .source-intake-item .resource-card-top code{font-size:8px}
 .source-intake-item .resource-footnote{overflow-wrap:anywhere}
+.resource-tag.is-approved{
+  border-color:color-mix(in srgb,var(--teal) 45%,var(--line));
+  background:color-mix(in srgb,var(--teal) 9%,var(--paper));
+  color:var(--teal)
+}
+.resource-tag.is-rejected{
+  border-color:color-mix(in srgb,#a53d45 40%,var(--line));
+  background:color-mix(in srgb,#a53d45 8%,var(--paper));
+  color:#a53d45
+}
+.source-review-panel{
+  margin:14px 0 0;border:1px solid var(--line);border-radius:12px;
+  background:var(--paper-2);overflow:hidden
+}
+.source-review-panel summary{
+  cursor:pointer;padding:10px 14px;color:var(--ink-soft);font-size:11px;
+  list-style-position:inside
+}
+.source-review-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:11px 13px;padding:4px 14px 0
+}
+.source-review-actions{display:flex;flex-wrap:wrap;gap:9px;padding:12px 14px 14px}
+.source-review-actions .source-review-reject{
+  color:#a53d45;border-color:color-mix(in srgb,#a53d45 35%,var(--line))
+}
+.source-review-promoted{
+  margin-top:13px;padding:11px 14px;border:1px solid var(--line);
+  border-radius:12px;background:var(--paper-2)
+}
+.source-review-promoted>code{
+  display:block;direction:ltr;text-align:left;overflow-wrap:anywhere;
+  font-size:9px;color:var(--muted)
+}
+.source-review-commands{
+  margin:9px 0 0;padding:9px 11px;border-radius:9px;background:var(--bg);
+  font-size:10px;overflow-x:auto;text-align:left
+}
+@media(max-width:680px){
+  .source-review-grid{grid-template-columns:minmax(0,1fr)}
+  .source-review-actions{flex-direction:column}
+  .source-review-actions button{width:100%}
+}
 @media(max-width:680px){
   .source-intake-grid,.source-intake-list{grid-template-columns:minmax(0,1fr)}
   .source-intake-field input,.source-intake-field select,.source-intake-field textarea{font-size:16px}
@@ -4993,7 +5032,8 @@ body:has(#linguisticOutput:not([hidden])) .site-footer{display:none}
   #app .research-kwic-match{font-size:13px;line-height:1.9;padding:7px 8px;border-radius:7px}
   #app .research-context-line{font-size:9px;padding:6px 8px}
   #app .research-result-foot{gap:5px;margin-top:7px;font-size:8px}
-  #app .research-result-foot>span:last-child{gap:8px}  #app .research-pager{gap:6px;margin:10px 0;font-size:8px}
+  #app .research-result-foot>span:last-child{gap:8px}
+  #app .research-pager{gap:6px;margin:10px 0;font-size:8px}
   #app .research-pager button{min-height:35px;padding:6px 8px;border-radius:8px;font-size:9px}
   #app .research-analytics-panel,
   #app .research-synonym-panel,
@@ -5992,7 +6032,8 @@ body:has(#linguisticOutput:not([hidden])) .site-footer{display:none}
 /* Bibliography refresh: compact, searchable, source-first catalogue. */
 .bibliography-page{max-width:1120px}
 .bibliography-hero{padding:30px 34px}
-.bibliography-hero>p{max-width:760px}.bib-controls{display:grid;grid-template-columns:auto minmax(180px,1fr) auto minmax(150px,.45fr) auto;align-items:center;gap:10px;margin:14px 0 30px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
+.bibliography-hero>p{max-width:760px}
+.bib-controls{display:grid;grid-template-columns:auto minmax(180px,1fr) auto minmax(150px,.45fr) auto;align-items:center;gap:10px;margin:14px 0 30px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
 .bib-controls label{color:var(--muted);font-size:10px;white-space:nowrap}
 .bib-controls input,.bib-controls select{width:100%;min-width:0;min-height:38px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--paper-2);color:var(--ink);font:inherit;font-size:11px}
 .bib-result-count{color:var(--muted);font-size:10px;white-space:nowrap}
@@ -6991,6 +7032,8 @@ body:has(#linguisticOutput:not([hidden])) .site-footer{display:none}
     white-space:normal;text-align:center;
   }
 }
+
+
 /* Phase 159 — remove duplicate poem title/index strip; keep path and category link compact. */
 #app .reader-heading{
   padding:8px 0 7px!important;
@@ -7989,7 +8032,8 @@ body:has(#linguisticOutput:not([hidden])) .site-footer{display:none}
   #app .reader-toolbar .reader-toolbar-nav-button.is-disabled{opacity:.32!important}
   #app .reader-toolbar .reader-action-picks{gap:2px!important}
   #app .reader-toolbar button[aria-pressed="true"] {
-    border-color:var(--teal)!important;    background:color-mix(in srgb,var(--teal) 15%,var(--paper))!important;
+    border-color:var(--teal)!important;
+    background:color-mix(in srgb,var(--teal) 15%,var(--paper))!important;
   }
   #app .reader-toolbar button:focus-visible,
   #app .reader-toolbar a:focus-visible{outline:2px solid var(--gold)!important;outline-offset:1px!important}
@@ -8233,4 +8277,164 @@ body:has(#linguisticOutput:not([hidden])) .site-footer{display:none}
   text-align:center!important;
   line-height:1!important;
   letter-spacing:normal!important;
+}
+
+/* Canonical library directory: persons and their readable works. */
+.library-page .library-hero{padding-bottom:30px}
+.library-aliases{margin:0 0 10px!important;color:var(--muted)!important;font-size:11px!important}
+.library-facts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:18px}
+.library-facts>div{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
+.library-facts span{font-size:9px;color:var(--muted)}
+.library-facts strong{font-size:11px;color:var(--ink);font-weight:600;line-height:1.8}
+.library-detail-section{margin-top:26px}
+.library-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:0 0 15px}
+.library-toolbar input{flex:1;min-width:220px;height:42px;padding:0 14px;border:1px solid var(--line-strong);border-radius:12px;background:var(--paper);color:var(--ink);font-family:var(--font-ui);font-size:11px;outline:none}
+.library-toolbar input:focus{border-color:var(--teal);box-shadow:0 0 0 3px color-mix(in srgb,var(--teal) 16%,transparent)}
+.library-person-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.library-person-card{display:flex;flex-direction:column;gap:5px;padding:14px 15px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);text-decoration:none;min-width:0;transition:border-color .18s,transform .18s,box-shadow .18s}
+.library-person-card:hover{border-color:var(--teal);transform:translateY(-2px);box-shadow:var(--shadow-soft)}
+.library-person-card[hidden]{display:none!important}
+.library-person-card strong{font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+.library-person-card>small{color:var(--muted);font-size:9px}
+.library-person-stats{margin-top:2px;color:var(--ink-soft);font-size:8.5px;line-height:1.8}
+.library-work-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.library-work-card{display:flex;flex-direction:column;gap:5px;padding:15px 17px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);text-decoration:none;min-width:0;transition:border-color .18s,transform .18s,box-shadow .18s}
+.library-work-card:hover{border-color:var(--teal);transform:translateY(-2px);box-shadow:var(--shadow-soft)}
+.library-work-card strong{font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+.library-work-card small{color:var(--muted);font-size:9px}
+.library-work-card span{margin-top:2px;color:var(--teal-dark);font-size:9px}
+@media (max-width:1000px){
+  .library-person-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .library-work-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .library-facts{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  .library-person-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .library-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .library-toolbar input{min-width:0}
+}
+@media (max-width:480px){
+  .library-person-grid{grid-template-columns:1fr}
+  .library-work-grid{grid-template-columns:1fr}
+  .library-facts{grid-template-columns:1fr}
+}
+
+/* Search v2: corpus-backed query suggestions and BM25 result metadata. */
+.research-suggestions{
+  position:relative;
+  margin:-2px 0 14px;
+  border:1px solid var(--line-strong);
+  border-radius:14px;
+  background:var(--paper);
+  box-shadow:var(--shadow-soft);
+  overflow:hidden;
+}
+.research-suggestions[hidden]{display:none!important}
+.research-suggestions-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:8px 13px;
+  border-bottom:1px solid var(--line);
+  background:var(--paper-2);
+  color:var(--ink-soft);
+  font-size:9px;
+}
+.research-suggestions-head small{color:var(--muted);font-size:8px}
+.research-suggestion{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  width:100%;
+  padding:9px 13px;
+  border:0;
+  border-top:1px solid var(--line);
+  border-radius:0;
+  background:transparent;
+  color:var(--ink);
+  font-family:var(--font-ui);
+  font-size:11px;
+  line-height:1.8;
+  text-align:right;
+  cursor:pointer;
+}
+.research-suggestion:first-of-type{border-top:0}
+.research-suggestion:hover,.research-suggestion.is-active{
+  background:color-mix(in srgb,var(--teal) 11%,var(--paper));
+}
+.research-suggestion-term{overflow-wrap:anywhere}
+.research-suggestion small{flex:none;color:var(--muted);font-size:8.5px}
+@media (max-width:760px){
+  .research-suggestion{font-size:10.5px;padding:9px 11px}
+  .research-suggestions-head{padding:7px 11px}
+}
+
+/* Global search autocomplete backed by the search-v2 corpus lexicon. */
+.global-search{position:relative}
+.global-search-suggestions{
+  position:absolute;
+  top:calc(100% + 8px);
+  right:0;
+  left:0;
+  z-index:90;
+  border:1px solid var(--line-strong);
+  border-radius:14px;
+  background:var(--paper);
+  box-shadow:0 16px 44px rgba(25,48,48,.18);
+  overflow:hidden;
+}
+.global-search-suggestions[hidden]{display:none!important}
+.global-search-suggestions-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:7px 12px;
+  border-bottom:1px solid var(--line);
+  background:var(--paper-2);
+  color:var(--ink-soft);
+  font-size:9px;
+}
+.global-search-suggestions-head small{color:var(--muted);font-size:8px}
+.global-search-suggestion{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  width:100%;
+  padding:8px 12px;
+  border:0;
+  border-top:1px solid var(--line);
+  border-radius:0;
+  background:transparent;
+  color:var(--ink);
+  font-family:var(--font-ui);
+  font-size:11px;
+  line-height:1.8;
+  text-align:right;
+  cursor:pointer;
+}
+.global-search-suggestion:first-of-type{border-top:0}
+.global-search-suggestion:hover,.global-search-suggestion.is-active{
+  background:color-mix(in srgb,var(--teal) 11%,var(--paper));
+}
+.global-search-suggestion-term{overflow-wrap:anywhere}
+.global-search-suggestion small{flex:none;color:var(--muted);font-size:8.5px}
+@media (max-width:760px){
+  .global-search-suggestions-head{padding:6px 10px}
+  .global-search-suggestion{font-size:10.5px;padding:8px 10px}
+}
+
+/* Browse/home header link to the canonical library directory. */
+.browse-header-actions{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:14px;
+  flex-wrap:wrap;
+}
+@media (max-width:760px){
+  .browse-header-actions{justify-content:flex-start;gap:8px}
 }

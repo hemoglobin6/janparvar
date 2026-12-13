@@ -34,3 +34,9 @@
 
 /data/catalog.json
   Cache-Control: public, max-age=300
+
+/data/library.json
+  Cache-Control: public, max-age=300
+
+/data/library.json.gz
+  Cache-Control: public, max-age=300
