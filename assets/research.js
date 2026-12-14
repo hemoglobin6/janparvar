@@ -593,6 +593,412 @@
     while (staticSearchCacheResults.size > 4) staticSearchCacheResults.delete(staticSearchCacheResults.keys().next().value);
     return data;
   }
+  let fastSearchAssetsPromise = null;
+  let fastSearchAssets = null;
+  let fastSearchState = null;
+  let fastRenderVersion = 0;
+  let fastUnitMetaPromise = null;
+  let fastUnitMeta = null;
+  const fastBucketCache = new Map();
+  const fastTermMapCache = new Map();
+  const fastTextChunkCache = new Map();
+  const fastPoemChunkCache = new Map();
+  const FAST_SEARCH_ASSET_VERSION = "online-fast-search-20261214-r1";
+
+  function keepFastCache(map,key,value,limit) {
+    if (map.has(key)) map.delete(key);
+    map.set(key,value);
+    while (map.size > limit) map.delete(map.keys().next().value);
+    return value;
+  }
+  async function fetchFastGzipJson(url) {
+    if (typeof DecompressionStream !== "function") {
+      throw new Error("مرورگر این دستگاه از فشرده‌گشایی نمایهٔ جستجو پشتیبانی نمی‌کند.");
+    }
+    const response = await fetch(url,{cache:"force-cache"});
+    if (!response.ok) throw new Error("دریافت نمایهٔ سریع ناموفق بود: HTTP " + response.status);
+    const stream = new Blob([await response.arrayBuffer()]).stream()
+      .pipeThrough(new DecompressionStream("gzip"));
+    return new Response(stream).json();
+  }
+  async function loadFastSearchAssets() {
+    if (fastSearchAssets) return fastSearchAssets;
+    if (fastSearchAssetsPromise) return fastSearchAssetsPromise;
+    fastSearchAssetsPromise = (async () => {
+      const base = "./data/full/";
+      const [termManifest,textManifest,poemManifest,corpus] = await Promise.all([
+        fetch(base+"search-index/manifest.json?v="+FAST_SEARCH_ASSET_VERSION,{cache:"force-cache"})
+          .then(response => { if(!response.ok) throw new Error("فهرست نمایهٔ واژه دریافت نشد."); return response.json(); }),
+        fetch(base+"search-unit-text/v64/manifest.json?v="+FAST_SEARCH_ASSET_VERSION,{cache:"force-cache"})
+          .then(response => { if(!response.ok) throw new Error("فهرست قطعه‌های متن دریافت نشد."); return response.json(); }),
+        fetch(base+"search-poem-metadata/v128/manifest.json?v="+FAST_SEARCH_ASSET_VERSION,{cache:"force-cache"})
+          .then(response => { if(!response.ok) throw new Error("فهرست فرادادهٔ شعر دریافت نشد."); return response.json(); }),
+        loadManifest()
+      ]);
+      const sources = Array.isArray(termManifest.sources) ? termManifest.sources : [];
+      const textSources = Array.isArray(textManifest.sources) ? textManifest.sources : [];
+      const poemSources = Array.isArray(poemManifest.sources) ? poemManifest.sources : [];
+      const corpusPoets = Array.isArray(corpus.poets) ? corpus.poets : [];
+      const unitMeta = termManifest.unitMeta;
+      let totalUnits = 0;
+      for (const source of sources) totalUnits += Number(source.unitCount) || 0;
+      if (
+        termManifest.schemaVersion !== "1.0.0" ||
+        termManifest.indexType !== "janparvar-term-bucket-manifest" ||
+        termManifest.sourceCommit !== corpus.sourceCommit ||
+        termManifest.normalizationVersion !== SEARCH_INDEX_VERSION ||
+        termManifest.bucketCount !== 2048 ||
+        termManifest.sourceCount !== sources.length ||
+        sources.length !== corpusPoets.length ||
+        textManifest.schemaVersion !== "1.0.0" ||
+        textManifest.indexType !== "janparvar-search-unit-text-manifest" ||
+        textManifest.sourceCommit !== corpus.sourceCommit ||
+        textManifest.chunkUnits !== 64 ||
+        textManifest.sourceCount !== textSources.length ||
+        Number(textManifest.unitCount) !== totalUnits ||
+        poemManifest.schemaVersion !== "1.0.0" ||
+        poemManifest.indexType !== "janparvar-search-poem-metadata-manifest" ||
+        poemManifest.sourceCommit !== corpus.sourceCommit ||
+        poemManifest.chunkPoems !== 128 ||
+        poemManifest.sourceCount !== poemSources.length ||
+        !unitMeta || typeof unitMeta.path !== "string" ||
+        !/^search-index\/unit-meta\.bin\.gz$/.test(unitMeta.path) ||
+        Number(unitMeta.unitCount) !== totalUnits ||
+        Number(unitMeta.byteLength) !== totalUnits*4
+      ) {
+        throw new Error("نسخهٔ یکی از نمایه‌های سریع با پیکرهٔ فعلی هم‌خوان نیست.");
+      }
+      const corpusSlugs = new Set(corpusPoets.map(poet => poet.slug));
+      const sourceBySlug = new Map();
+      const unitOffsets = [];
+      let offset = 0;
+      for (let index=0;index<sources.length;index++) {
+        const source = sources[index];
+        if (Number(source.id) !== index || !source.slug || sourceBySlug.has(source.slug) ||
+            !corpusSlugs.has(source.slug) ||
+            textSources[index]?.slug !== source.slug ||
+            poemSources[index]?.slug !== source.slug ||
+            Number(textSources[index]?.unitCount) !== Number(source.unitCount)) {
+          throw new Error("فهرست شناسه‌های منابع در نمایهٔ سریع معتبر نیست.");
+        }
+        sourceBySlug.set(source.slug,source);
+        unitOffsets.push(offset);
+        offset += Number(source.unitCount) || 0;
+      }
+      fastSearchAssets = {termManifest,textManifest,poemManifest,sources,sourceBySlug,unitOffsets,totalUnits};
+      return fastSearchAssets;
+    })().catch(error => {
+      fastSearchAssetsPromise = null;
+      fastSearchAssets = null;
+      throw error;
+    });
+    return fastSearchAssetsPromise;
+  }
+  async function loadFastUnitMeta() {
+    if (fastUnitMeta) return fastUnitMeta;
+    if (fastUnitMetaPromise) return fastUnitMetaPromise;
+    fastUnitMetaPromise = (async () => {
+      const assets = await loadFastSearchAssets();
+      const url = "./data/full/"+assets.termManifest.unitMeta.path+"?v="+FAST_SEARCH_ASSET_VERSION;
+      const response = await fetch(url,{cache:"force-cache"});
+      if (!response.ok) throw new Error("فرادادهٔ واحدهای متن دریافت نشد: HTTP "+response.status);
+      if (typeof DecompressionStream !== "function") {
+        throw new Error("مرورگر این دستگاه از فشرده‌گشایی نمایهٔ جستجو پشتیبانی نمی‌کند.");
+      }
+      const compressed = await response.arrayBuffer();
+      const expected = String(assets.termManifest.unitMeta.sha256 || "").toLowerCase();
+      if (expected && typeof crypto !== "undefined" && crypto.subtle) {
+        const digest = await crypto.subtle.digest("SHA-256",compressed);
+        const actual = [...new Uint8Array(digest)]
+          .map(byte => byte.toString(16).padStart(2,"0")).join("");
+        if (actual !== expected) throw new Error("چکیدهٔ امنیتی فرادادهٔ واحدهای متن معتبر نیست.");
+      }
+      const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+      const buffer = await new Response(stream).arrayBuffer();
+      if (buffer.byteLength !== assets.totalUnits*4) {
+        throw new Error("طول فرادادهٔ واحدهای متن با شمار واحدهای پیکره هم‌خوان نیست.");
+      }
+      const view = new DataView(buffer);
+      const values = new Uint32Array(assets.totalUnits);
+      for (let index=0;index<values.length;index++) {
+        values[index] = view.getUint32(index*4,true);
+      }
+      fastUnitMeta = values;
+      return values;
+    })().catch(error => {
+      fastUnitMetaPromise = null;
+      fastUnitMeta = null;
+      throw error;
+    });
+    return fastUnitMetaPromise;
+  }
+  function fastSearchBucketId(term,bucketCount=2048) {
+    let hash=2166136261;
+    for (const byte of new TextEncoder().encode(term)) {
+      hash ^= byte;
+      hash = Math.imul(hash,16777619) >>> 0;
+    }
+    return hash & (bucketCount-1);
+  }
+  async function loadFastBucket(bucketId) {
+    if (fastBucketCache.has(bucketId)) {
+      const cached=fastBucketCache.get(bucketId);
+      fastBucketCache.delete(bucketId);
+      fastBucketCache.set(bucketId,cached);
+      return cached;
+    }
+    const file="bucket-"+String(bucketId).padStart(4,"0")+".jsonl.gz";
+    const response=await fetch("./data/full/search-index/"+file+"?v="+FAST_SEARCH_ASSET_VERSION,{cache:"force-cache"});
+    if(!response.ok) throw new Error("سطل واژگانی "+bucketId+" دریافت نشد.");
+    if(typeof DecompressionStream!=="function") throw new Error("فشرده‌گشایی gzip پشتیبانی نمی‌شود.");
+    const stream=new Blob([await response.arrayBuffer()]).stream()
+      .pipeThrough(new DecompressionStream("gzip"));
+    const text=await new Response(stream).text();
+    return keepFastCache(fastBucketCache,bucketId,text,8);
+  }
+  async function loadFastTermMap(term) {
+    if(fastTermMapCache.has(term)) {
+      const cached=fastTermMapCache.get(term);
+      fastTermMapCache.delete(term);
+      fastTermMapCache.set(term,cached);
+      return cached;
+    }
+    const bucketId=fastSearchBucketId(term);
+    const lines=(await loadFastBucket(bucketId)).split(/\r?\n/);
+    const map=new Map();
+    for(const line of lines) {
+      if(!line) continue;
+      const record=JSON.parse(line);
+      if(record[0]!==term) continue;
+      map.set(record[1],{
+        unitCount:record[2],
+        postings:new Map(record[3].map(item=>[item[0],item[1]||[]]))
+      });
+    }
+    return keepFastCache(fastTermMapCache,term,map,64);
+  }
+  async function runFastSingleTermSearch(term) {
+    const assets=await loadFastSearchAssets();
+    const characters=Array.from(term);
+    const splits=[];
+    for(let split=2;split<=characters.length-2;split++) {
+      splits.push([
+        characters.slice(0,split).join(""),
+        characters.slice(split).join("")
+      ]);
+    }
+    const exact=await loadFastTermMap(term);
+    const combined=new Map();
+    for(const [sourceId,record] of exact) {
+      combined.set(sourceId,{
+        unitCount:record.unitCount,
+        map:new Map([...record.postings].map(([unitId,positions])=>[
+          unitId,positions.map(position=>position*2)
+        ]))
+      });
+    }
+    for(const [leftTerm,rightTerm] of splits) {
+      const [leftMap,rightMap]=await Promise.all([
+        loadFastTermMap(leftTerm),loadFastTermMap(rightTerm)
+      ]);
+      for(const [sourceId,leftRecord] of leftMap) {
+        const rightRecord=rightMap.get(sourceId);
+        if(!rightRecord) continue;
+        let destination=combined.get(sourceId);
+        if(!destination) {
+          destination={unitCount:leftRecord.unitCount,map:new Map()};
+          combined.set(sourceId,destination);
+        }
+        for(const [unitId,leftPositions] of leftRecord.postings) {
+          const rightPositions=rightRecord.postings.get(unitId);
+          if(!rightPositions) continue;
+          // Match makeCompoundMap: the unit contributes to document frequency
+          // even when its two parts are not adjacent and no visible position is added.
+          let target=destination.map.get(unitId);
+          if(!target) {
+            target=[];
+            destination.map.set(unitId,target);
+          }
+          const rightSet=new Set(rightPositions);
+          for(const position of leftPositions) {
+            if(!rightSet.has(position+1)) continue;
+            const encoded=position*2+1;
+            if(!target.includes(encoded)) target.push(encoded);
+          }
+        }
+      }
+    }
+    if(!combined.size) {
+      return {
+        results:[],totalMatches:0,sourceCount:0,
+        poemMatchCount:0,curatedPageMatchCount:0,curatedPoemMatchCount:0,
+        bucketCount:fastBucketCache.size,ranking:"shard",assets
+      };
+    }
+    const unitMeta=await loadFastUnitMeta();
+    const results=[];
+    const matchedSources=new Set();
+    let poemMatchCount=0;
+    let curatedPageMatchCount=0;
+    let curatedPoemMatchCount=0;
+    for(const [sourceId,record] of combined) {
+      const source=assets.sources[sourceId];
+      if(!source) throw new Error("شناسهٔ منبع در نمایهٔ سریع پیدا نشد: "+sourceId);
+      const unitCount=Math.max(1,Number(record.unitCount)||Number(source.unitCount)||1);
+      const documentFrequency=record.map.size;
+      const inverseFrequency=Math.log1p((unitCount+0.5)/(documentFrequency+0.5));
+      const poemIndexes=new Set();
+      let sourceMatched=false;
+      for(const [unitId,occurrences] of record.map) {
+        const positions=new Set();
+        for(const encoded of occurrences) {
+          const position=Math.floor(encoded/2);
+          const span=encoded%2?2:1;
+          for(let offset=0;offset<span;offset++) positions.add(position+offset);
+        }
+        if(!positions.size) continue;
+        const metaIndex=assets.unitOffsets[sourceId]+unitId;
+        if(metaIndex<0||metaIndex>=unitMeta.length) {
+          throw new Error("شناسهٔ واحد متن از محدودهٔ فرادادهٔ سریع بیرون است.");
+        }
+        const packed=unitMeta[metaIndex];
+        const unitKind=packed&7;
+        if(unitKind===4) continue;
+        poemIndexes.add(Math.floor(packed/8));
+        const matchedPositions=[...positions].sort((a,b)=>a-b);
+        const boundedFrequency=Math.min(matchedPositions.length,8);
+        const saturatedFrequency=1+0.5*(boundedFrequency-1)/(boundedFrequency+1);
+        results.push({
+          __fast:true,
+          sourceId,
+          unitId,
+          poetSlug:source.slug,
+          poetName:source.name,
+          readerMode:source.readerMode||"poems",
+          score:inverseFrequency*saturatedFrequency,
+          matchedGroupCount:1,
+          queryGroupCount:1,
+          proximitySpan:null,
+          orderedMatch:false,
+          matchedPositions,
+          ranking:"shard"
+        });
+        sourceMatched=true;
+      }
+      if(sourceMatched) {
+        matchedSources.add(source.slug);
+        poemMatchCount+=poemIndexes.size;
+        if(source.recordType==="curated-edition"&&source.readerMode==="pages") {
+          curatedPageMatchCount+=poemIndexes.size;
+        } else if(source.recordType==="curated-edition"&&source.readerMode==="poems") {
+          curatedPoemMatchCount+=poemIndexes.size;
+        }
+      }
+    }
+    results.sort((a,b)=>
+      b.score-a.score ||
+      a.poetSlug.localeCompare(b.poetSlug) ||
+      a.unitId-b.unitId
+    );
+    const totalMatches=results.length;
+    if(results.length>SEARCH_RESULT_LIMIT) results.length=SEARCH_RESULT_LIMIT;
+    return {
+      results,totalMatches,sourceCount:matchedSources.size,
+      poemMatchCount,curatedPageMatchCount,curatedPoemMatchCount,
+      bucketCount:fastBucketCache.size,ranking:"shard",assets
+    };
+  }
+  function keepFastChunk(cache,key,promise,limit) {
+    cache.set(key,promise);
+    while(cache.size>limit) cache.delete(cache.keys().next().value);
+    promise.catch(()=>{if(cache.get(key)===promise)cache.delete(key);});
+    return promise;
+  }
+  async function loadFastTextChunk(slug,unitId) {
+    const assets=await loadFastSearchAssets();
+    const chunk=Math.floor(unitId/64);
+    const key=slug+":"+chunk;
+    if(fastTextChunkCache.has(key)) {
+      const cached=fastTextChunkCache.get(key);
+      fastTextChunkCache.delete(key);
+      fastTextChunkCache.set(key,cached);
+      return cached;
+    }
+    const url="./data/full/search-unit-text/v64/text/"+encodeURIComponent(slug)+"/"+
+      String(chunk).padStart(5,"0")+".json.gz?v="+FAST_SEARCH_ASSET_VERSION;
+    return keepFastChunk(fastTextChunkCache,key,fetchFastGzipJson(url),192);
+  }
+  async function loadFastPoemChunk(slug,poemIndex) {
+    const assets=await loadFastSearchAssets();
+    const chunk=Math.floor(poemIndex/128);
+    const key=slug+":"+chunk;
+    if(fastPoemChunkCache.has(key)) {
+      const cached=fastPoemChunkCache.get(key);
+      fastPoemChunkCache.delete(key);
+      fastPoemChunkCache.set(key,cached);
+      return cached;
+    }
+    const url="./data/full/search-poem-metadata/v128/"+encodeURIComponent(slug)+"/"+
+      String(chunk).padStart(5,"0")+".json.gz?v="+FAST_SEARCH_ASSET_VERSION;
+    return keepFastChunk(fastPoemChunkCache,key,fetchFastGzipJson(url),96);
+  }
+  async function hydrateFastResult(row) {
+    if(!row?.__fast || row.__fastHydrated) return row;
+    const assets=await loadFastSearchAssets();
+    const source=assets.sources[row.sourceId];
+    if(!source || source.slug!==row.poetSlug) throw new Error("منبع نتیجهٔ سریع با شناسهٔ آن هم‌خوان نیست.");
+    const textChunk=await loadFastTextChunk(row.poetSlug,row.unitId);
+    const unitIndex=row.unitId-textChunk.start;
+    const unit=textChunk.units?.[unitIndex];
+    if(!unit) throw new Error("واحد متن در قطعهٔ دریافت‌شده پیدا نشد.");
+    const poemIndex=Number(unit[0]);
+    const poemChunk=await loadFastPoemChunk(row.poetSlug,poemIndex);
+    const poem=poemChunk.poems?.[poemIndex-poemChunk.start];
+    if(!poem) throw new Error("فرادادهٔ شعر در قطعهٔ دریافت‌شده پیدا نشد.");
+    const kind=({1:"couplet",2:"paragraph",3:"paragraph",4:"footnote",5:"poem"})[Number(unit[2])]||"paragraph";
+    if(kind==="footnote") throw new Error("نمایهٔ سریع نباید پانوشت را به‌عنوان نتیجه برگرداند.");
+    row.poemId=poem[0];
+    row.readerPoemId=Number(poem[1]);
+    row.poemOrder=Number(poem[1]);
+    row.title=poem[2];
+    row.fullTitle=poem[3];
+    row.categoryId=poem[4];
+    row.categoryPath=poem[5];
+    row.format=poem[6];
+    row.metre=Array.isArray(unit[4]) && unit[4].length
+      ? unit[4].join(" / ") : (unit[4] || poem[7] || "");
+    row.rhyme=poem[8]||"";
+    row.url=poem[9]||"";
+    row.sourcePath=poem[10]||"";
+    row.unitType=kind;
+    row.text=unit[5]||"";
+    row.verseOrder=Number(unit[3]);
+    row.contextBefore=unit[6]||"";
+    row.contextAfter=unit[7]||"";
+    row.snippet = kind !== "paragraph"
+      ? makeKwic(row.text,row.matchedPositions,lastSearch?.queryTerms || [],lastSearch?.mode==="phrase")
+      : "";
+    row.__fastHydrated=true;
+    return row;
+  }
+  async function hydrateFastRows(rows) {
+    const pending=(rows||[]).filter(row=>row?.__fast && !row.__fastHydrated);
+    if(!pending.length) return rows;
+    await Promise.all(pending.map(hydrateFastResult));
+    return rows;
+  }
+  async function hydrateAllFastRows(quiet=false) {
+    if(!fastSearchState) return;
+    const state=fastSearchState;
+    const status=quiet?null:document.getElementById("researchStatus");
+    if(status) status.textContent="برای اعمال فیلتر واژگانی، متن نتایج رتبه‌بندی‌شده دریافت می‌شود…";
+    for(let offset=0;offset<state.results.length;offset+=200) {
+      if(fastSearchState!==state) return;
+      await hydrateFastRows(state.results.slice(offset,offset+200));
+      if(status) status.textContent="دریافت متن برای فیلتر واژگانی: "+fa(Math.min(offset+200,state.results.length))+
+        " از "+fa(state.results.length)+"…";
+    }
+  }
   async function searchMeilisearch(manifest, queryTerms, mode, filters, selectedStyles, selectedCenturies, selectedPoets) {
     if (meiliUnavailableForSession || mode !== "and" || filters?.rhyme ||
         selectedStyles.includes(UNASSIGNED_STYLE_FILTER) || new Set(queryTerms).size !== queryTerms.length) return null;
@@ -1034,6 +1440,8 @@
       lastCompanionSuggestions = [];
       selectedCompanionWords = [];
       researchResultsReady = false;
+      fastRenderVersion++;
+      fastSearchState = null;
     }
     app.innerHTML =
       '<section class="research-hero">' +
@@ -2330,6 +2738,8 @@
       selectedCompanionWords = [];
       lastSearch = null;
       researchResultsReady = false;
+      fastRenderVersion++;
+      fastSearchState = null;
       renderCompanionSuggestions();
       document.getElementById("researchOutput").innerHTML = "";
       refreshFilterPickers();
@@ -3356,7 +3766,20 @@
         : '');
   }
 
-  function applyCompanionFilter() {
+  async function applyCompanionFilter() {
+    const activeFastState = fastSearchState;
+    if (activeFastState && selectedCompanionWords.length) {
+      // Fast rows do not carry text until hydration; filtering by token presence
+      // must wait for every retained row, not just the visible page.
+      try {
+        await hydrateAllFastRows();
+      } catch (error) {
+        const status=document.getElementById("researchStatus");
+        if(status) status.textContent="دریافت همهٔ متن‌ها برای فیلتر واژگانی ناموفق بود: "+error.message;
+        return;
+      }
+      if (fastSearchState !== activeFastState) return;
+    }
     const queryTerms = lastSearch?.queryTerms || [];
     const phraseMode = lastSearch?.mode === "phrase";
     lastResults = filterResultsByCompanionWords(lastBaseResults,selectedCompanionWords,queryTerms)
@@ -3504,6 +3927,8 @@
       return;
     }
     researchResultsReady = false;
+    fastRenderVersion++;
+    fastSearchState = null;
     lastBaseResults = [];
     lastResults = [];
     lastCompanionSuggestions = [];
@@ -3668,6 +4093,48 @@
           console.warn("Static precomputed search failed; using the full index.",error);
         }
       }
+      if (!localServerSearch && !staticPrecomputedSearch && !meilisearchSearch &&
+          !hasSearchFilters && !selectedValues("polity").length &&
+          !morphForms?.length && !morphPhraseForms.length &&
+          queryTerms.length === 1 && mode === "and") {
+        status.textContent = "در حال جست‌وجوی نمایهٔ واژه‌ای فشرده…";
+        try {
+          const fastResult = await runFastSingleTermSearch(queryTerms[0]);
+          // Hydrate the visible page before accepting the fast result. A stale or
+          // incomplete asset set must fall back to the full index, never surface
+          // rows without text or poem metadata.
+          await hydrateFastRows(fastResult.results.slice(0,pageSize));
+          results = fastResult.results;
+          totalMatches = fastResult.totalMatches;
+          completed = fastResult.sourceCount;
+          fastSearchState = {
+            term:queryTerms[0],
+            results,
+            sourceCount:fastResult.sourceCount,
+            totalMatches:fastResult.totalMatches
+          };
+          const addFastCount = (target,count) => {
+            const safeCount = Math.min(1000000,Math.max(0,Number(count) || 0));
+            for (let index=0;index<safeCount;index++) target.add(index);
+          };
+          addFastCount(poemMatchKeys,fastResult.poemMatchCount);
+          addFastCount(curatedPageMatchKeys,fastResult.curatedPageMatchCount);
+          addFastCount(curatedPoemMatchKeys,fastResult.curatedPoemMatchCount);
+          lastSearch.performance = {
+            sourceCount:fastResult.sourceCount,
+            precomputed:true,
+            indexed:true,
+            ranking:fastResult.ranking || "shard",
+            bucketCount:fastBucketCache.size,
+            resultCount:fastResult.totalMatches
+          };
+          staticPrecomputedSearch = true;
+        } catch (error) {
+          fastSearchState = null;
+          console.warn("Dynamic term-bucket search unavailable; using the full index.",error);
+          status.textContent = "نمایهٔ سریع در دسترس نبود؛ مسیر کامل جست‌وجو اجرا می‌شود…";
+        }
+      }
       if (!localServerSearch && !staticPrecomputedSearch && !meilisearchSearch) {
         const deviceMemoryGiB = typeof navigator !== "undefined" ? (Number(navigator.deviceMemory) || 4) : 4;
         const staticBatchSize = Math.max(2,Math.min(6,Math.floor(deviceMemoryGiB*0.75)));
@@ -3719,23 +4186,52 @@
       }
       // Build the visible KWIC only for results retained by the global ranking.
       // This avoids formatting up to hundreds of thousands of discarded matches.
-      for (const row of results) {
-        if (row.unitType !== "paragraph" && !row.snippet) {
-          row.snippet = makeKwic(row.text,row.matchedPositions,queryTerms,mode==="phrase");
+      // Fast rows are hydrated first; their snippets are built from real text.
+      if (!fastSearchState) {
+        for (const row of results) {
+          if (row.unitType !== "paragraph" && !row.snippet) {
+            row.snippet = makeKwic(row.text,row.matchedPositions,queryTerms,mode==="phrase");
+          }
         }
       }
       lastBaseResults = results;
+      const activeFastCompanionState = fastSearchState;
+      // Companion evidence needs row.text. Page one is already hydrated for the
+      // visible cards; the remaining retained rows arrive in the background.
+      const companionEvidenceRows = activeFastCompanionState
+        ? lastBaseResults.slice(0,pageSize)
+        : lastBaseResults;
+      let fastCompanionHydrated = false;
       let corpusCompanionStats = new Map();
       const companionSearchSnapshot = lastSearch;
       if (!morphForms?.length) {
         if (staticPrecomputedSearch || meilisearchSearch) {
           // Do not hold already-computed result cards while optional lexical statistics load.
-          lastCompanionSuggestions = collectCompanionSuggestions(lastBaseResults,queryTerms,corpusCompanionStats);
+          lastCompanionSuggestions = collectCompanionSuggestions(companionEvidenceRows,queryTerms,corpusCompanionStats);
           loadCompanionCorpusStats(queryTerms).then(stats => {
             if (lastSearch !== companionSearchSnapshot) return;
-            lastCompanionSuggestions = collectCompanionSuggestions(lastBaseResults,queryTerms,stats);
+            // Exact full-corpus suggestions may already have replaced this page-one estimate.
+            if (activeFastCompanionState && fastCompanionHydrated) return;
+            lastCompanionSuggestions = collectCompanionSuggestions(companionEvidenceRows,queryTerms,stats);
             renderCompanionSuggestions();
           }).catch(error => console.warn("companion statistics unavailable",error));
+          if (activeFastCompanionState) {
+            // Keep suggestions exact without delaying the first page: hydrate the
+            // rest of the retained rows quietly, then recompute once.
+            hydrateAllFastRows(true).then(async () => {
+              if (lastSearch !== companionSearchSnapshot || fastSearchState !== activeFastCompanionState) return;
+              let stats = corpusCompanionStats;
+              try {
+                stats = await loadCompanionCorpusStats(queryTerms);
+              } catch (error) {
+                console.warn("companion statistics unavailable",error);
+              }
+              if (lastSearch !== companionSearchSnapshot || fastSearchState !== activeFastCompanionState) return;
+              fastCompanionHydrated = true;
+              lastCompanionSuggestions = collectCompanionSuggestions(lastBaseResults,queryTerms,stats || new Map());
+              renderCompanionSuggestions();
+            }).catch(error => console.warn("background companion hydration unavailable",error));
+          }
         } else {
           try {
             corpusCompanionStats = await loadCompanionCorpusStats(queryTerms);
@@ -4100,7 +4596,9 @@
     }
     return displayRows;
   }
-  function renderResultsPage() {
+  async function renderResultsPage() {
+    const renderVersion = ++fastRenderVersion;
+    const activeFastState = fastSearchState;
     const output = document.getElementById("researchOutput");
     if (!output) return;
     ensureResultCopyHandler(output);
@@ -4113,8 +4611,24 @@
     }
     const pages = Math.max(1, Math.ceil(total / pageSize));
     currentPage = Math.min(pages, Math.max(1, currentPage));
+    const requestedPage = currentPage;
     const start = (currentPage - 1) * pageSize;
     const rows = displayRows.slice(start, start + pageSize);
+    if (activeFastState) {
+      output.innerHTML = '<div class="empty-detail">در حال دریافت متن و فرادادهٔ نتایج این صفحه…</div>';
+      try {
+        await hydrateFastRows(rows);
+      } catch (error) {
+        if (renderVersion === fastRenderVersion && fastSearchState === activeFastState) {
+          output.innerHTML = '<div class="empty-detail">دریافت متن نتایج ناموفق بود: ' + esc(error.message) + '</div>';
+          const status = document.getElementById("researchStatus");
+          if (status) status.textContent = "بازیابی نتیجه از نمایهٔ سریع ناموفق بود؛ اتصال و فایل‌های نمایه را بررسی کنید.";
+        }
+        return;
+      }
+      if (renderVersion !== fastRenderVersion || fastSearchState !== activeFastState ||
+          currentPage !== requestedPage) return;
+    }
     const cards = rows.map(entry => {
       const grouped = showPoemGroup && Array.isArray(entry.matches);
       const row = grouped ? entry.primary : entry;
