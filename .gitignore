@@ -5,3 +5,9 @@ Thumbs.db
 *.bak*
 *.before-*
 *.pre-*
+
+# Generated at deploy time by scripts/build_online_search_indexes.py
+/data/full/search-index/
+/data/full/search-unit-text/
+/data/full/search-poem-metadata/
+/scripts/parity-check.json

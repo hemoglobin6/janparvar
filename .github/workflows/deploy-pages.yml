@@ -36,6 +36,14 @@ jobs:
       - name: Build lazy reader indexes and chunks
         run: python .github/scripts/build_reader_shards.py
 
+      - name: Build fast single-term search indexes
+        run: python scripts/build_online_search_indexes.py --site-root .
+
+      - name: Verify fast term index parity
+        run: |
+          python scripts/parity_check.py
+          rm -f scripts/parity-check.json
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
