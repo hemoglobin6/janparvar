@@ -942,6 +942,19 @@
       String(chunk).padStart(5,"0")+".json.gz?v="+FAST_SEARCH_ASSET_VERSION;
     return keepFastChunk(fastPoemChunkCache,key,fetchFastGzipJson(url),96);
   }
+  async function hydrateFastText(row) {
+    if(!row?.__fast || row.__fastTextHydrated) return row;
+    const assets=await loadFastSearchAssets();
+    const source=assets.sources[row.sourceId];
+    if(!source || source.slug!==row.poetSlug) throw new Error("منبع نتیجهٔ سریع با شناسهٔ آن هم‌خوان نیست.");
+    const textChunk=await loadFastTextChunk(row.poetSlug,row.unitId);
+    const unitIndex=row.unitId-textChunk.start;
+    const unit=textChunk.units?.[unitIndex];
+    if(!unit) throw new Error("واحد متن در قطعهٔ دریافت‌شده پیدا نشد.");
+    row.text=unit[5]||"";
+    row.__fastTextHydrated=true;
+    return row;
+  }
   async function hydrateFastResult(row) {
     if(!row?.__fast || row.__fastHydrated) return row;
     const assets=await loadFastSearchAssets();
@@ -978,13 +991,28 @@
     row.snippet = kind !== "paragraph"
       ? makeKwic(row.text,row.matchedPositions,lastSearch?.queryTerms || [],lastSearch?.mode==="phrase")
       : "";
+    row.__fastTextHydrated=true;
     row.__fastHydrated=true;
     return row;
   }
-  async function hydrateFastRows(rows) {
-    const pending=(rows||[]).filter(row=>row?.__fast && !row.__fastHydrated);
+  async function mapFastLimit(items,limit,fn) {
+    if(!items.length) return [];
+    const results=new Array(items.length);
+    let cursor=0;
+    const workers=Array.from({length:Math.min(limit,items.length)},async()=>{
+      while(cursor<items.length) {
+        const index=cursor++;
+        results[index]=await fn(items[index],index);
+      }
+    });
+    await Promise.all(workers);
+    return results;
+  }
+  async function hydrateFastRows(rows,textOnly=false) {
+    const pending=(rows||[]).filter(row=>row?.__fast &&
+      (textOnly ? !row.__fastTextHydrated : !row.__fastHydrated));
     if(!pending.length) return rows;
-    await Promise.all(pending.map(hydrateFastResult));
+    await mapFastLimit(pending,6,textOnly ? hydrateFastText : hydrateFastResult);
     return rows;
   }
   async function hydrateAllFastRows(quiet=false) {
@@ -992,10 +1020,12 @@
     const state=fastSearchState;
     const status=quiet?null:document.getElementById("researchStatus");
     if(status) status.textContent="برای اعمال فیلتر واژگانی، متن نتایج رتبه‌بندی‌شده دریافت می‌شود…";
-    for(let offset=0;offset<state.results.length;offset+=200) {
+    // Companion stats only need text. Fetch it in small, serialized batches so a
+    // background refresh never floods a slow CDN or delays the next search.
+    for(let offset=0;offset<state.results.length;offset+=32) {
       if(fastSearchState!==state) return;
-      await hydrateFastRows(state.results.slice(offset,offset+200));
-      if(status) status.textContent="دریافت متن برای فیلتر واژگانی: "+fa(Math.min(offset+200,state.results.length))+
+      await hydrateFastRows(state.results.slice(offset,offset+32),true);
+      if(status) status.textContent="دریافت متن برای فیلتر واژگانی: "+fa(Math.min(offset+32,state.results.length))+
         " از "+fa(state.results.length)+"…";
     }
   }
