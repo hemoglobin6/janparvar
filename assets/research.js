@@ -1276,7 +1276,7 @@
       if (key === "poet") label = poetNames.get(value) || value;
       if (key === "format") label = formLabel(value);
       if (key === "kind") label = kindLabel(value);
-      if (key === "century") label = "\u0642\u0631\u0646 " + fa(value) + "\u0647\u062c\u0631\u06cc \u0642\u0645\u0631\u06cc";
+      if (key === "century") label = "\u0642\u0631\u0646 " + fa(value) + " \u0647\u0640 \u0642";
       const poet = key === "poet" ? facetManifest.poets.find(item => item.slug === value) : null;
       const countSuffix = poet?.pageCount ? "\u0020\u0635\u0641\u062d\u0647" : poet?.poemCount ? "\u0020\u0634\u0639\u0631" : "";
       return {value,label,count,countSuffix,disabled:count===0 && !selected.includes(value)};
