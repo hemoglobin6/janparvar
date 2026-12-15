@@ -628,9 +628,15 @@ button{color:inherit}
 .research-kwic-match{background:var(--gold-soft);border-right:4px solid var(--gold);color:var(--ink);font-family:var(--font-poetry);font-size:18px;line-height:2.15}
 .research-kwic-match mark{background:#e0b85b;color:#1d292a;border-radius:4px;padding:0 3px;box-decoration-break:clone}
 .reader-toolbar{position:static;top:auto;z-index:auto;box-shadow:0 3px 12px rgba(20,40,40,.08);backdrop-filter:none}
+/* Keep the scrollable option list inside the picker panel on mobile; otherwise
+   the panel's max-height clips the background while the rows spill below it. */
 @media(max-width:600px){
-  .research-picker-panel{position:absolute;right:0;left:0;top:calc(100% + 5px);width:auto;max-height:54vh}
-  .research-picker-options{max-height:42vh}
+  .research-picker-panel{position:absolute;right:0;left:0;top:calc(100% + 5px);width:auto;max-height:54vh;display:flex;flex-direction:column;overflow:hidden}
+  .research-picker-options{max-height:42vh;flex:1 1 auto;min-height:0}
+  .research-picker-panel>.research-picker-toolbar,
+  .research-picker-panel>input[type="search"],
+  .research-picker-panel>.research-picker-limit-note{flex:none}
+  #app .research-multi-picker .research-picker-panel .research-picker-options{max-height:none}
   .research-kwic-match{font-size:15px;line-height:2.1}
   .research-context-line{font-size:11px}
 }
