@@ -5055,6 +5055,11 @@ body:has(#linguisticOutput:not([hidden])) .site-footer{display:none}
     padding:7px;
     border-radius:10px;
   }
+  /* Left-column filter pickers open toward the page center instead of off-screen left. */
+  #app #researchFilterDisclosure>.research-filter-grid>.research-filter-field:nth-child(even) .research-picker-panel{
+    right:auto;
+    left:0;
+  }
   #app .research-workbench{margin-bottom:8px}
   #app .research-output{margin:10px 0 30px}
   #app .research-results-head{gap:5px;margin-bottom:8px}
