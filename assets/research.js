@@ -2471,6 +2471,14 @@
             fa((payload.tokens || []).length) + " واژه و " +
             fa((payload.relations || []).length) + " رابطهٔ نحوی.";
         }
+        requestAnimationFrame(() => {
+          const result = document.getElementById("linguisticOutput");
+          if (!result || result.hidden) return;
+          const rect = result.getBoundingClientRect();
+          if (rect.top > window.innerHeight * 0.65 || rect.top < 0) {
+            scrollBelowTopbar(status || result);
+          }
+        });
       } catch (error) {
         if (status) status.textContent = "تحلیل انجام نشد: " + error.message;
       } finally {
