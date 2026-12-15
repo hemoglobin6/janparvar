@@ -24,12 +24,19 @@
   const facetOptionsCache = new Map();
   let pickerDismissBound = false;
   const analyticsShardCache = new Map();
+  const analyticsShardPromiseCache = new Map();
   let synonymLexiconPromise = null;
   let synonymLexicon = null;
   let pageSize = 50;
   const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
     "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
   }[ch]));
+  const scrollBelowTopbar = (element,behavior = "smooth") => {
+    if (!element) return;
+    const topbarHeight = document.querySelector(".topbar")?.getBoundingClientRect().height || 0;
+    const top = window.scrollY + element.getBoundingClientRect().top - topbarHeight - 12;
+    window.scrollTo({top:Math.max(0,top),behavior});
+  };
   const fa = value => Number(value || 0).toLocaleString("fa-IR");
   const number = value => Number(value || 0);
   const SEARCH_INDEX_VERSION = "fa-search-v2-joined-compounds";
@@ -1569,14 +1576,14 @@
           '<input id="analyticsTerm" type="text" required autocomplete="off" placeholder="مثلاً: عشق">' +
           '<button type="submit" class="btn-outline">تحلیل واژه</button>' +
         '</form>' +
+        '<div id="analyticsStatus" class="research-status" role="status" aria-live="polite"></div>' +
+        '<div id="analyticsOutput"></div>' +
         '<div id="analyticsPoetFilter" class="research-analytics-poet-filter">' +
           '<label for="analyticsPoetSelect">شاعر</label>' +
           '<select id="analyticsPoetSelect" aria-label="انتخاب یک شاعر برای تحلیل واژگانی"><option value="">کل پیکره</option></select>' +
         '</div>' +
         '<div class="research-frequency-controls"><label for="analyticsFrequencyMode">مبنای نمایش واژه‌های پرتکرار</label><select id="analyticsFrequencyMode"><option value="content" selected>واژه‌های محتوایی</option><option value="raw">فراوانی خام همهٔ واژه‌ها</option></select></div>' +
         '<div id="analyticsTopTerms" class="research-top-terms"></div>' +
-        '<div id="analyticsStatus" class="research-status" role="status" aria-live="polite"></div>' +
-        '<div id="analyticsOutput"></div>' +
       '</section>' +
       '<section id="researchSynonymPanel" class="research-synonym-panel" hidden>' +
         '<div class="research-analytics-heading"><div><span class="section-kicker">واژه‌نامهٔ معنایی</span>' +
@@ -1606,11 +1613,6 @@
         '<div id="linguisticOutput" class="research-linguistic-output" aria-live="polite" hidden></div>' +
       '</section>' +
       '</div>' +
-      '<section id="researchToolOutput" class="research-tool-output" aria-live="polite" hidden>' +
-        '<div id="analyticsResultsPane" class="research-tool-output-pane" data-research-output="analytics" hidden></div>' +
-        '<div id="synonymResultsPane" class="research-tool-output-pane" data-research-output="synonyms" hidden></div>' +
-        '<div id="linguisticResultsPane" class="research-tool-output-pane" data-research-output="linguistic" hidden></div>' +
-      '</section>' +
       '<section id="researchOutput" class="research-output" aria-live="polite"></section>';
     const researchForm = document.getElementById("researchForm");
     const analyticsPoetFilter = document.getElementById("analyticsPoetFilter");
@@ -1630,23 +1632,6 @@
     const currentSynonymPanel = document.getElementById("researchSynonymPanel");
     const currentLinguisticPanel = document.getElementById("researchLinguisticPanel");
     const currentResearchOutput = document.getElementById("researchOutput");
-    const currentToolOutput = document.getElementById("researchToolOutput");
-    const toolOutputPanes = new Map([
-      ["analytics",document.getElementById("analyticsResultsPane")],
-      ["synonyms",document.getElementById("synonymResultsPane")],
-      ["linguistic",document.getElementById("linguisticResultsPane")]
-    ]);
-    const moveToolOutput = (tool,elementIds) => {
-      const pane = toolOutputPanes.get(tool);
-      if (!pane) return;
-      for (const elementId of elementIds) {
-        const element = document.getElementById(elementId);
-        if (element) pane.append(element);
-      }
-    };
-    moveToolOutput("analytics",["analyticsTopTerms","analyticsOutput"]);
-    moveToolOutput("synonyms",["synonymOutput"]);
-    moveToolOutput("linguistic",["linguisticOutput"]);
     const researchRouteQuery = route.includes("?") ? route.slice(route.indexOf("?") + 1) : "";
     const requestedResearchTool = new URLSearchParams(researchRouteQuery).get("tool");
     let incomingLinguisticTransfer = null;
@@ -1785,12 +1770,6 @@
       if (currentSynonymPanel) currentSynonymPanel.hidden = !isSynonyms;
       if (currentLinguisticPanel) currentLinguisticPanel.hidden = !isLinguistic;
       if (currentResearchOutput) currentResearchOutput.hidden = !isSearch;
-      if (currentToolOutput) {
-        currentToolOutput.hidden = isSearch;
-        currentToolOutput.querySelectorAll("[data-research-output]").forEach(pane => {
-          pane.hidden = pane.dataset.researchOutput !== tool;
-        });
-      }
       if (sharedFilters) {
         sharedFilters.inert = !isSearch;
         sharedFilters.classList.toggle("is-inactive",!isSearch);
@@ -1813,6 +1792,10 @@
             : "فیلترهای شاعر، سبک، قرن و قلمرو دامنهٔ جستجو را محدود می‌کنند؛ قالب، وزن، نوع واحد متن، دسته و قافیه نیز ویژگی‌های آثار را محدود می‌کنند.";
       if (isAnalytics) {
         analyticsInitialized = true;
+        const topTermsHost = document.getElementById("analyticsTopTerms");
+        if (topTermsHost && !topTermsHost.innerHTML.trim()) {
+          topTermsHost.innerHTML = '<p class="research-frequency-note">در حال بارگیری فهرست فراوانی عمومی…</p>';
+        }
         loadFacetManifest().then(() => {
           renderAnalyticsPoetOptions();
           if (currentAnalyticsPanel && !currentAnalyticsPanel.hidden) refreshAnalyticsTopTermsIfActive();
@@ -1839,7 +1822,20 @@
         });
       }
       if (isLinguistic) checkLinguisticHealth();
-      if (scroll) window.scrollTo({top:0,behavior:"smooth"});
+      if (scroll) {
+        const targetPanel = isAnalytics
+          ? currentAnalyticsPanel
+          : isSynonyms
+            ? currentSynonymPanel
+            : isLinguistic
+              ? currentLinguisticPanel
+              : currentSearchPanel;
+        if (targetPanel) {
+          scrollBelowTopbar(targetPanel);
+        } else {
+          window.scrollTo({top:0,behavior:"smooth"});
+        }
+      }
     }
     function linguisticApiUrl(path) {
       const configured = String(window.ADABIYAT_CONFIG?.analysisApiBaseUrl || "").trim();
@@ -3474,11 +3470,19 @@
       : "u-" + first.codePointAt(0).toString(16).padStart(4,"0");
   }
   async function loadAnalyticsShard(term) {
-    const manifest = await loadAnalyticsManifest();
     const key = analyticsShardKey(term);
+    if (analyticsShardCache.has(key)) return analyticsShardCache.get(key);
+    if (analyticsShardPromiseCache.has(key)) return analyticsShardPromiseCache.get(key);
+    const promise = loadAnalyticsShardData(key).finally(() => {
+      analyticsShardPromiseCache.delete(key);
+    });
+    analyticsShardPromiseCache.set(key,promise);
+    return promise;
+  }
+  async function loadAnalyticsShardData(key) {
+    const manifest = await loadAnalyticsManifest();
     const entry = manifest.shards.find(item => item.key === key);
     if (!entry) return null;
-    if (analyticsShardCache.has(key)) return analyticsShardCache.get(key);
     let data = null;
     try {
       const response = await fetch("./data/full/lexical/" + encodeURIComponent(entry.file), {cache:"force-cache"});
@@ -3631,6 +3635,15 @@
           ? "شمار وقوع «" + term + "» در آثار «" + selectedPoetName + "» محاسبه شد؛ آمار هم‌آیی همچنان مربوط به کل پیکره است."
           : "«" + term + "» در نمایهٔ کل پیکره وجود دارد، اما در آثار «" + selectedPoetName + "» رخدادی ندارد؛ آمار هم‌آیی مربوط به کل پیکره است.")
         : "تحلیل «" + term + "» بر اساس نمایهٔ کل پیکره انجام شد.";
+      requestAnimationFrame(() => {
+        const result = document.getElementById("analyticsOutput");
+        if (!result) return;
+        const topbarHeight = document.querySelector(".topbar")?.getBoundingClientRect().height || 0;
+        const rect = result.getBoundingClientRect();
+        if (rect.top < topbarHeight || rect.top >= window.innerHeight || rect.bottom <= 0) {
+          scrollBelowTopbar(result);
+        }
+      });
     } catch (error) {
       status.textContent = "خطا در تحلیل واژه: " + error.message;
     } finally {
