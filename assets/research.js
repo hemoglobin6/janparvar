@@ -1490,7 +1490,7 @@
       '<section id="researchToolSwitcher" class="research-tool-switcher" aria-label="انتخاب ابزار پژوهش">' +
         '<button type="button" class="research-tool-card is-active" data-research-tool="search" aria-pressed="true">' +
           '<span class="research-tool-icon" aria-hidden="true">⌕</span>' +
-        '<span class="research-tool-copy"><strong>\u062c\u0633\u062a\u062c\u0648\u06cc \u0645\u062a\u0646 \u06a9\u0627\u0645\u0644</strong><span class="research-tool-mobile-title">متن کامل</span><small>\u0648\u0627\u0698\u0647 \u0648 \u0639\u0628\u0627\u0631\u062a \u062f\u0631 \u0634\u0639\u0631\u0647\u0627 \u0648 \u0635\u0641\u062d\u0627\u062a \u062a\u0635\u062d\u06cc\u062d\u200c\u0647\u0627\u06cc \u0686\u0627\u067e\u06cc</small><em>\u0627\u0628\u0632\u0627\u0631 \u0641\u0639\u0627\u0644</em></span>' +
+        '<span class="research-tool-copy"><strong>جستجوی پیشرفته</strong><span class="research-tool-mobile-title">جستجوی پیشرفته</span><small>\u0648\u0627\u0698\u0647 \u0648 \u0639\u0628\u0627\u0631\u062a \u062f\u0631 \u0634\u0639\u0631\u0647\u0627 \u0648 \u0635\u0641\u062d\u0627\u062a \u062a\u0635\u062d\u06cc\u062d\u200c\u0647\u0627\u06cc \u0686\u0627\u067e\u06cc</small><em>\u0627\u0628\u0632\u0627\u0631 \u0641\u0639\u0627\u0644</em></span>' +
           '<span class="research-tool-arrow" aria-hidden="true">←</span>' +
         '</button>' +
         '<button type="button" class="research-tool-card" data-research-tool="analytics" aria-pressed="false">' +
