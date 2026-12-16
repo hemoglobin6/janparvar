@@ -1852,19 +1852,35 @@
       return base.origin + prefix + path;
     }
 
+    const linguisticUnavailableMessage = "سرویس تحلیل در دسترس نیست. این ابزار فقط در اجرای محلی فعال است؛ پروژه را با run-local.ps1 اجرا کنید و نشانی http://127.0.0.1:8768/ را باز کنید.";
+    async function readLinguisticJson(response) {
+      try {
+        return await response.json();
+      } catch (cause) {
+        const error = new Error(linguisticUnavailableMessage);
+        error.code = "ANALYSIS_UNAVAILABLE";
+        throw error;
+      }
+    }
+    function isLinguisticUnavailable(error) {
+      return error?.code === "ANALYSIS_UNAVAILABLE" || error instanceof SyntaxError || error instanceof TypeError;
+    }
+
     async function checkLinguisticHealth() {
       const status = document.getElementById("linguisticStatus");
       if (!status) return;
       status.textContent = "در حال بررسی سرویس تحلیل زبانی…";
       try {
         const response = await fetch(linguisticApiUrl("/api/v1/analysis/health"), {cache:"no-store"});
-        const health = await response.json();
+        const health = await readLinguisticJson(response);
         if (!response.ok || health.status !== "ok" || !health.models_ready) {
           throw new Error(health.error || "موتور تحلیل آماده نیست.");
         }
         status.textContent = "سرویس تحلیل آماده است.";
       } catch (error) {
-        status.textContent = "سرویس تحلیل در دسترس نیست. در استقرار آنلاین، نشانی HTTPS سرویس را در assets/runtime-config.js تنظیم و مبدأ سایت را در allowlist سرور ثبت کنید؛ برای اجرای محلی از run-local.ps1 استفاده کنید. جزئیات: " + error.message;
+        status.textContent = isLinguisticUnavailable(error)
+          ? linguisticUnavailableMessage
+          : "سرویس تحلیل در دسترس نیست. جزئیات: " + error.message;
       }
     }
 
@@ -2463,7 +2479,7 @@
             tasks:["tokenize","lemma","upos","features","dependency"]
           })
         });
-        const payload = await response.json();
+        const payload = await readLinguisticJson(response);
         if (!response.ok) throw new Error(payload.message || ("HTTP " + response.status));
         renderLinguisticResult(payload);
         if (status) {
@@ -2480,7 +2496,11 @@
           }
         });
       } catch (error) {
-        if (status) status.textContent = "تحلیل انجام نشد: " + error.message;
+        if (status) {
+          status.textContent = isLinguisticUnavailable(error)
+            ? "تحلیل انجام نشد: " + linguisticUnavailableMessage
+            : "تحلیل انجام نشد: " + error.message;
+        }
       } finally {
         if (button) {
           button.disabled = false;
