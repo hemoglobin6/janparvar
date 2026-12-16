@@ -1852,18 +1852,35 @@
       return base.origin + prefix + path;
     }
 
-    const linguisticUnavailableMessage = "سرویس تحلیل در دسترس نیست. این ابزار فقط در اجرای محلی فعال است؛ پروژه را با run-local.ps1 اجرا کنید و نشانی http://127.0.0.1:8768/ را باز کنید.";
+    function linguisticUnavailableText() {
+      const configured = String(window.ADABIYAT_CONFIG?.analysisApiBaseUrl || "").trim();
+      return configured
+        ? "ارتباط با سرویس تحلیل آنلاین برقرار نشد. لطفاً اتصال اینترنت را بررسی کنید یا چند لحظه بعد دوباره تلاش کنید."
+        : "سرویس تحلیل محلی در دسترس نیست. پروژه را با run-local.ps1 اجرا کنید و نشانی http://127.0.0.1:8768/ را باز کنید.";
+    }
     async function readLinguisticJson(response) {
       try {
         return await response.json();
       } catch (cause) {
-        const error = new Error(linguisticUnavailableMessage);
+        const error = new Error(linguisticUnavailableText());
         error.code = "ANALYSIS_UNAVAILABLE";
         throw error;
       }
     }
     function isLinguisticUnavailable(error) {
       return error?.code === "ANALYSIS_UNAVAILABLE" || error instanceof SyntaxError || error instanceof TypeError;
+    }
+    function isCloudLinguisticResponse(data) {
+      return data?.analysis_mode === "cloud_baseline" ||
+        (Array.isArray(data?.provenance?.engines) && data.provenance.engines.includes("cloud-workers-ai"));
+    }
+    function linguisticEngineLabel(data) {
+      const baseline = data?.provenance?.baseline_engine || {};
+      if (isCloudLinguisticResponse(data)) {
+        return "تحلیل ابری آزمایشی · " + (baseline.model_label || baseline.model || "Cloudflare Workers AI") + " · جایگزین Stanza نیست";
+      }
+      const version = baseline.version || data?.provenance?.engine_version || "";
+      return "Stanza/PERDT (اجرای محلی)" + (version ? " · " + version : "");
     }
 
     async function checkLinguisticHealth() {
@@ -1876,10 +1893,17 @@
         if (!response.ok || health.status !== "ok" || !health.models_ready) {
           throw new Error(health.error || "موتور تحلیل آماده نیست.");
         }
-        status.textContent = "سرویس تحلیل آماده است.";
+        const cloud = health.analysis_mode === "cloud_baseline" || health.engine === "cloud-workers-ai";
+        status.dataset.analysisMode = cloud ? "cloud" : "local";
+        status.textContent = cloud
+          ? "سرویس تحلیل آنلاین آزمایشی آماده است · موتور: " + (health.model_label || "Cloudflare Workers AI") + " (خروجی Stanza نیست)."
+          : "سرویس تحلیل محلی آماده است" +
+            (health.engine ? " · موتور: " + health.engine : "") +
+            (health.engine_version ? " " + health.engine_version : "") + ".";
       } catch (error) {
+        delete status.dataset.analysisMode;
         status.textContent = isLinguisticUnavailable(error)
-          ? linguisticUnavailableMessage
+          ? linguisticUnavailableText()
           : "سرویس تحلیل در دسترس نیست. جزئیات: " + error.message;
       }
     }
@@ -1887,6 +1911,11 @@
     function renderStanzaBaselineResult(data, host) {
       const tokens = Array.isArray(data.tokens) ? data.tokens : [];
       const relations = Array.isArray(data.relations) ? data.relations : [];
+      const cloud = isCloudLinguisticResponse(data);
+      const provenance = data.provenance || {};
+      const baselineEngine = provenance.baseline_engine || {};
+      const engineLabel = linguisticEngineLabel(data);
+      const warnings = [...new Set((Array.isArray(data.warnings) ? data.warnings : []).filter(Boolean))];
       const posLabels = {
         ADJ:"صفت", ADP:"حرف اضافه", ADV:"قید", AUX:"فعل کمکی",
         CCONJ:"حرف ربط همپایه", DET:"تعیین‌گر", INTJ:"شبه‌جمله",
@@ -1908,7 +1937,7 @@
       const metric = (label,value) =>
         '<div class="linguistic-metric"><strong>' + fa(value) + '</strong><span>' + esc(label) + '</span></div>';
       const rows = tokens.map((token,index) => {
-        const candidate = (token.candidates || []).find(item => item.engine === "stanza") ||
+        const candidate = (token.candidates || []).find(item => item.engine === "stanza" || item.engine === "cloud-workers-ai") ||
           (token.candidates || [])[0] || {};
         const dependency = candidate.dependency || {};
         const headIndex = dependency.head_token_index;
@@ -1927,6 +1956,7 @@
           '<div class="linguistic-technical-grid">' +
             technicalField("UPOS",'<bdi dir="ltr">' + esc(pos) + '</bdi>') +
             technicalField("XPOS",'<bdi dir="ltr">' + esc(candidate.xpos || "—") + '</bdi>') +
+            technicalField("موتور تحلیل",'<bdi dir="ltr">' + esc(candidate.engine || "—") + '</bdi>') +
             technicalField("Lemma",'<bdi dir="rtl">' + esc(lemma) + '</bdi>') +
             technicalField("ویژگی‌های صرفی",'<bdi dir="ltr">' + features + '</bdi>') +
             technicalField("رابطهٔ وابستگی",'<bdi dir="ltr">' + esc(relation) + '</bdi>') +
@@ -1942,15 +1972,31 @@
           '<td class="linguistic-dependency" dir="rtl"><strong>' + esc(relationLabel) + '</strong><small class="linguistic-relation" dir="rtl">وابسته به: ' + esc(head) + '</small></td>' +
           '</tr>';
       }).join("");
+      const cloudNotice = cloud
+        ? '<div class="linguistic-unavailable"><strong>توجه:</strong> این تحلیل در نسخهٔ آنلاین با مدل زبانی «' +
+          esc(baselineEngine.model_label || baselineEngine.model || "Cloudflare Workers AI") +
+          '» در Cloudflare Workers AI انجام شده است؛ خروجی Stanza/PERDT نیست. برچسب‌ها نامزد ماشینی و تأیید نشده‌اند و ممکن است در شعر کلاسیک خطا داشته باشند.</div>'
+        : "";
+      const warningMarkup = warnings.length
+        ? '<details class="linguistic-section linguistic-warnings"' + (cloud ? ' open' : '') + '>' +
+            '<summary><span>محدودیت‌ها و هشدارهای تحلیل</span><span class="linguistic-section-count">' + fa(warnings.length) + '</span></summary>' +
+            '<div class="linguistic-section-body"><ul>' + warnings.map(item => '<li>' + esc(item) + '</li>').join("") + '</ul></div>' +
+          '</details>'
+        : "";
       const hostMarkup =
-        '<div class="linguistic-result-head"><div><strong>نتیجهٔ تحلیل</strong></div></div>' +
+        '<div class="linguistic-result-head">' +
+          '<div><strong>نتیجهٔ تحلیل</strong><small style="direction:rtl;text-align:right">' + esc(engineLabel) + '</small></div>' +
+          '<span class="linguistic-candidate-label">پیشنهاد ماشینی · تأییدنشده</span>' +
+        '</div>' +
+        cloudNotice +
         '<div class="linguistic-metrics">' +
           metric("واژه",tokens.length) +
           metric("روابط نحوی",relations.length) +
         '</div>' +
         '<div class="linguistic-table-wrap"><table class="linguistic-table"><thead><tr>' +
           '<th>واژه</th><th>نقش دستوری</th><th>سرواژه</th><th>رابطهٔ نحوی</th>' +
-        '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+        '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        warningMarkup;
       host.innerHTML = hostMarkup;
       host.hidden = false;
     }
@@ -1958,7 +2004,7 @@
     function renderLinguisticResult(data) {
       const host = document.getElementById("linguisticOutput");
       if (!host) return;
-      if (data.analysis_mode === "stanza_baseline") {
+      if (data.analysis_mode === "stanza_baseline" || data.analysis_mode === "cloud_baseline" || isCloudLinguisticResponse(data)) {
         renderStanzaBaselineResult(data,host);
         return;
       }
@@ -2454,7 +2500,10 @@
         button.disabled = true;
         button.textContent = "در حال تحلیل…";
       }
-      if (status) status.textContent = "در حال اجرای مدل فارسی و ساخت نامزدهای صرفی/نحوی…";
+      const cloudRequest = Boolean(String(window.ADABIYAT_CONFIG?.analysisApiBaseUrl || "").trim());
+      if (status) status.textContent = cloudRequest
+        ? "در حال تحلیل متن با سرویس ابری آزمایشی؛ ممکن است چند ثانیه طول بکشد…"
+        : "در حال اجرای مدل فارسی و ساخت نامزدهای صرفی/نحوی…";
       if (output) output.hidden = true;
       const sourceRef = incomingLinguisticTransfer
         ? {
@@ -2485,7 +2534,8 @@
         if (status) {
           status.textContent = "تحلیل انجام شد: " +
             fa((payload.tokens || []).length) + " واژه و " +
-            fa((payload.relations || []).length) + " رابطهٔ نحوی.";
+            fa((payload.relations || []).length) + " رابطهٔ نحوی" +
+            (isCloudLinguisticResponse(payload) ? " · تحلیل ابری آزمایشی (خروجی Stanza نیست)." : ".");
         }
         requestAnimationFrame(() => {
           const result = document.getElementById("linguisticOutput");
@@ -2498,7 +2548,7 @@
       } catch (error) {
         if (status) {
           status.textContent = isLinguisticUnavailable(error)
-            ? "تحلیل انجام نشد: " + linguisticUnavailableMessage
+            ? "تحلیل انجام نشد: " + linguisticUnavailableText()
             : "تحلیل انجام نشد: " + error.message;
         }
       } finally {
@@ -2670,7 +2720,7 @@
       const source = document.getElementById("linguisticSource");
       if (source) source.textContent = "متن را می‌توانید از خوانندهٔ شعر نیز به این بخش منتقل کنید.";
       const status = document.getElementById("linguisticStatus");
-      if (status) status.textContent = "متن پاک شد؛ موتور محلی آمادهٔ درخواست بعدی است.";
+      if (status) status.textContent = "متن پاک شد و آمادهٔ درخواست بعدی است.";
       const output = document.getElementById("linguisticOutput");
       if (output) {
         output.hidden = true;
