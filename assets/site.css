@@ -8543,3 +8543,31 @@ body:has(#linguisticOutput:not([hidden])) .site-footer{display:none}
 .source-edition-page .source-edition-text{
   font-family:"Noto Naskh Arabic","Vazirmatn",serif!important;
 }
+
+/* Phase 183 - center the previous/next poem controls and give them a subtle accent. */
+@media(min-width:601px){
+  #app .reader-toolbar{
+    grid-template-areas:"controls fonts themes navigation actions search"!important;
+  }
+}
+@media(max-width:600px){
+  #app .reader-toolbar{
+    grid-template-columns:max-content max-content max-content max-content max-content!important;
+    grid-template-areas:
+      "search search search search search"
+      "controls fonts navigation themes actions"!important;
+  }
+}
+#app .reader-toolbar .reader-toolbar-navigation .reader-toolbar-nav-button{
+  background:color-mix(in srgb,var(--teal) 10%,var(--paper-2))!important;
+  border-color:color-mix(in srgb,var(--teal) 42%,var(--line-strong))!important;
+}
+#app .reader-toolbar .reader-toolbar-navigation .reader-toolbar-nav-button:hover{
+  background:color-mix(in srgb,var(--teal) 18%,var(--paper))!important;
+  border-color:var(--teal)!important;
+}
+#app .reader-toolbar .reader-toolbar-navigation .reader-toolbar-nav-button.is-disabled,
+#app .reader-toolbar .reader-toolbar-navigation .reader-toolbar-nav-button.is-disabled:hover{
+  background:color-mix(in srgb,var(--teal) 5%,var(--paper-2))!important;
+  border-color:color-mix(in srgb,var(--teal) 22%,var(--line-strong))!important;
+}
