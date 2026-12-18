@@ -940,7 +940,7 @@
       prefs.theme + '" data-reader-width="' + prefs.width + '" data-reader-font="' + prefs.fontFamily +
       '" style="--reader-font-size:' + prefs.font + 'px;--reader-line-height:' + prefs.line + '">' +
       '<header class="reader-poem-title"><span>۞</span><h2>' + esc(categoryName) +
-      '</h2><p>' + esc(poet?.name || "") + '</p></header>' +
+      '</h2><p><span class="poet-name-inline">' + esc(poet?.name || "") + '</span></p></header>' +
       body +
       '</article>' +
       '<nav class="reader-prev-next" aria-label="پیمایش صفحات">' + previous +
@@ -972,7 +972,7 @@
       prefs.theme + '" data-reader-width="' + prefs.width + '" data-reader-font="' + prefs.fontFamily +
       '" style="--reader-font-size:' + prefs.font + 'px;--reader-line-height:' + prefs.line + '">' +
       '<header class="reader-poem-title"><span>۞</span><h2>' + esc(label) +
-      '</h2><p>' + esc(categoryName) + ' · ' + esc(poet.name) + '</p></header>' +
+      '</h2><p>' + esc(categoryName) + ' · <span class="poet-name-inline">' + esc(poet.name) + '</span></p></header>' +
       poemRhymeMarkup(analyzePoemRecord(record), false) +
       '<div class="reader-poem-body curated-poetry-body">' + renderPoetryBody(record.text, analyzePoemRecord(record)) + '</div></article>' +
       '<nav class="reader-prev-next" aria-label="پیمایش شعرها">' +
@@ -1045,7 +1045,7 @@
       app.innerHTML =
         '<section class="reader-heading curated-reader-heading"><div class="breadcrumbs">' +
         '<a href="#/">خانه</a><span>›</span><a href="#/browse">شاعران</a><span>›</span>' +
-        '<a href="' + poetRoute + '">' + esc(poet.name) + '</a><span>›</span><span>خوانش</span></div>' +
+        '<a class="poet-name-link" href="' + poetRoute + '">' + esc(poet.name) + '</a><span>›</span><span>خوانش</span></div>' +
         '<div class="reader-heading-line"><div><span class="section-kicker">خوانش متن</span>' +
         '<h1>' + esc(readerTitle) + '</h1><p>' + esc(readerDescription) + '</p></div>' +
         '<div class="reader-heading-actions"><a class="btn-secondary" href="#/poet/' + encodeURIComponent(poet.slug) + '">بازگشت به پروندهٔ شاعر</a></div></div></section>' +
@@ -1157,14 +1157,14 @@
       const prefs=readerPreferences();
       const toolbar=renderReaderToolbar(prefs,poet.slug+":poem:"+selected.key);
       const title=selected.title || ("اثر "+fa(selected.ordinal));
-      reading='<section class="profile-section curated-reading-section" id="editionReading"><div class="profile-section-head"><div><h2>خوانش شعر</h2><p>'+esc(activeGroup.title)+' · '+esc(title)+'</p></div><a class="text-action" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'">بازگشت به فهرست این بخش ←</a></div>'+toolbar+'<article id="curatedReadingPage" data-poem-id="'+esc(selected.key)+'" class="reader-page curated-reading-page" data-reading-theme="'+prefs.theme+'" data-reader-width="'+prefs.width+'" data-reader-font="'+prefs.fontFamily+'" style="--reader-font-size:'+prefs.font+'px;--reader-line-height:'+prefs.line+'"><header class="reader-poem-title"><span>۞</span><h2>'+esc(title)+'</h2><p>'+esc(poet.name)+'</p></header><div class="reader-poem-body curated-poetry-body">'+renderPoetryBody(selected.text)+'</div></article><nav class="reader-prev-next" aria-label="پیمایش شعرها">'+(prev?'<a class="reader-neighbor" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'&poem='+encodeURIComponent(prev.key)+'"><small>اثر پیشین</small><strong>'+esc(prev.title||fa(prev.ordinal))+'</strong></a>':'<span class="reader-neighbor is-disabled">ابتدای بخش</span>')+'<a class="reader-neighbor reader-neighbor-list" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'"><small>بازگشت</small><strong>فهرست آثار</strong></a>'+(next?'<a class="reader-neighbor reader-next" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'&poem='+encodeURIComponent(next.key)+'"><small>اثر بعدی</small><strong>'+esc(next.title||fa(next.ordinal))+'</strong></a>':'<span class="reader-neighbor is-disabled">پایان بخش</span>')+'</nav></section>';
+      reading='<section class="profile-section curated-reading-section" id="editionReading"><div class="profile-section-head"><div><h2>خوانش شعر</h2><p>'+esc(activeGroup.title)+' · '+esc(title)+'</p></div><a class="text-action" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'">بازگشت به فهرست این بخش ←</a></div>'+toolbar+'<article id="curatedReadingPage" data-poem-id="'+esc(selected.key)+'" class="reader-page curated-reading-page" data-reading-theme="'+prefs.theme+'" data-reader-width="'+prefs.width+'" data-reader-font="'+prefs.fontFamily+'" style="--reader-font-size:'+prefs.font+'px;--reader-line-height:'+prefs.line+'"><header class="reader-poem-title"><span>۞</span><h2>'+esc(title)+'</h2><p><span class="poet-name-inline">'+esc(poet.name)+'</span></p></header><div class="reader-poem-body curated-poetry-body">'+renderPoetryBody(selected.text)+'</div></article><nav class="reader-prev-next" aria-label="پیمایش شعرها">'+(prev?'<a class="reader-neighbor" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'&poem='+encodeURIComponent(prev.key)+'"><small>اثر پیشین</small><strong>'+esc(prev.title||fa(prev.ordinal))+'</strong></a>':'<span class="reader-neighbor is-disabled">ابتدای بخش</span>')+'<a class="reader-neighbor reader-neighbor-list" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'"><small>بازگشت</small><strong>فهرست آثار</strong></a>'+(next?'<a class="reader-neighbor reader-next" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'&poem='+encodeURIComponent(next.key)+'"><small>اثر بعدی</small><strong>'+esc(next.title||fa(next.ordinal))+'</strong></a>':'<span class="reader-neighbor is-disabled">پایان بخش</span>')+'</nav></section>';
       document.getElementById("app").innerHTML =
         '<section class="reader-heading curated-reader-heading"><div class="breadcrumbs">' +
         '<a href="#/">خانه</a><span>›</span><a href="#/browse">شاعران</a><span>›</span>' +
-        '<a href="#/poet/' + encodeURIComponent(poet.slug) + '">' + esc(poet.name) + '</a><span>›</span><span>خوانش</span></div>' +
+        '<a class="poet-name-link" href="#/poet/' + encodeURIComponent(poet.slug) + '">' + esc(poet.name) + '</a><span>›</span><span>خوانش</span></div>' +
         '<div class="reader-heading-line"><div><span class="section-kicker">خوانش مستقل اثر</span>' +
         '<h1>' + esc(selected.title || ("اثر " + fa(selected.ordinal))) + '</h1><p>' +
-        esc(poet.name) + ' · ' + esc(activeGroup.title) + '</p></div>' +
+        '<span class="poet-name-inline">' + esc(poet.name) + '</span> · ' + esc(activeGroup.title) + '</p></div>' +
         '<div class="reader-heading-actions"><a class="btn-secondary" href="#/poet/' + encodeURIComponent(poet.slug) +
         '?work=' + encodeURIComponent(activeGroup.id) + '">بازگشت به فهرست این بخش</a></div></div></section>' +
         '<div class="curated-reader-layout">' + reading + '</div>';

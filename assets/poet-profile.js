@@ -344,7 +344,7 @@
 
     app.innerHTML = `
       <section class="profile-hero poet-profile-hero">
-        <div class="breadcrumbs"><a href="#/">خانه</a><span>›</span><a href="#/browse">شاعران</a><span>›</span><span>${escapeHTML(name)}</span></div>
+        <div class="breadcrumbs"><a href="#/">خانه</a><span>›</span><a href="#/browse">شاعران</a><span>›</span><span class="poet-name-crumb">${escapeHTML(name)}</span></div>
         <div class="profile-head">
           <div class="profile-ident">
             <span class="profile-monogram" aria-hidden="true">${escapeHTML(Array.from(nickname || name)[0] || "ش")}</span>

@@ -8571,3 +8571,92 @@ body:has(#linguisticOutput:not([hidden])) .site-footer{display:none}
   background:color-mix(in srgb,var(--teal) 5%,var(--paper-2))!important;
   border-color:color-mix(in srgb,var(--teal) 22%,var(--line-strong))!important;
 }
+
+/* Phase 184 — render poet names in IranNastaliq (OFL), without changing other text. */
+.poet-name,
+.library-person-card strong,
+#canonicalPersonTitle,
+.profile-title,
+.poet-name-link,
+.poet-name-crumb,
+.poet-name-inline,
+.reader-works-sidebar-head small,
+.reader-print-author,
+.global-meta-result.is-poet strong,
+.research-analytics-poet-link,
+#app .research-result-meta .research-result-poet{
+  font-family:"IranNastaliq","Noto Nastaliq Urdu",serif;
+  font-weight:400;
+  font-synthesis:none;
+}
+.poet-name{
+  font-family:"IranNastaliq","Noto Nastaliq Urdu",serif!important;
+  font-weight:400!important;
+  line-height:1.85;
+  padding-block:1px;
+}
+.home-century-group .poet-name{
+  font-size:16px;
+  line-height:1.85;
+}
+#app .browse-content #poetGrid .poet-name{
+  font-size:clamp(13px,10.7cqi,15px);
+  line-height:1.75;
+}
+.library-person-card strong{
+  font-size:16px;
+  line-height:1.9;
+}
+#canonicalPersonTitle,
+.profile-title{
+  line-height:1.6;
+  padding-block:2px;
+}
+.poet-name-link,
+.poet-name-crumb,
+.poet-name-inline{
+  font-size:1.16em;
+  line-height:1.9;
+}
+.reader-works-sidebar-head small{
+  font-size:13px;
+  line-height:1.8;
+}
+.reader-print-author{
+  font-size:16px;
+  line-height:1.8;
+}
+.global-meta-result.is-poet strong{
+  font-size:12px;
+  line-height:1.8;
+}
+.research-analytics-poet-link{
+  font-size:1.15em;
+  line-height:1.7;
+}
+#app .research-result-meta .research-result-poet{
+  font-size:12px;
+  font-weight:400;
+  line-height:1.7;
+}
+@media(max-width:700px){
+  #app .browse-content #poetGrid .poet-name{
+    font-size:15px!important;
+    font-weight:400!important;
+    line-height:1.75!important;
+  }
+}
+@media(max-width:600px){
+  .home-century-group .poet-name{
+    font-size:14px;
+  }
+  .global-meta-result.is-poet strong{
+    font-size:11px;
+  }
+  .library-person-card strong{
+    font-size:15px;
+  }
+  #app .research-result-meta .research-result-poet{
+    font-size:11px;
+  }
+}

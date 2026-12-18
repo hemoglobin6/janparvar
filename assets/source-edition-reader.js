@@ -156,7 +156,7 @@
       readerToolbar() +
       '<article id="sourceEditionPage" class="reader-page source-edition-page" data-reading-theme="paper">' +
       '<header class="reader-poem-title"><span>۞</span><h2>' + esc(record.title || group.title) +
-      '</h2><p>' + esc(data.index.book?.title || "تاج‌الدواوین") + ' · ' + esc(poet.name) + '</p></header>' +
+      '</h2><p>' + esc(data.index.book?.title || "تاج‌الدواوین") + ' · <span class="poet-name-inline">' + esc(poet.name) + '</span></p></header>' +
       '<div class="reader-poem-body source-edition-text">' + renderSourcePoetry(record.text) + '</div>' +
       '</article>' +
       '<nav class="reader-prev-next source-edition-neighbors" aria-label="پیمایش شعرها">' +
@@ -223,7 +223,7 @@
 
     document.getElementById("app").innerHTML =
       '<section class="profile-hero source-edition-hero">' +
-      '<div class="breadcrumbs"><a href="#/">خانه</a><span>›</span><a href="#/browse">شاعران</a><span>›</span><span>' +
+      '<div class="breadcrumbs"><a href="#/">خانه</a><span>›</span><a href="#/browse">شاعران</a><span>›</span><span class="poet-name-crumb">' +
       esc(poet.name) + '</span></div>' +
       '<div class="profile-head"><div class="profile-ident">' +
       '<span class="profile-monogram" aria-hidden="true">ص</span><div>' +

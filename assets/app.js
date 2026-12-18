@@ -214,7 +214,7 @@ async function renderGlobalMetadataResults(query) {
         ? numberFa(poemCount) + " " + "\u0634\u0639\u0631"
         : numberFa(otherCount) + " " + "\u0648\u0627\u062d\u062f";
       return `
-      <a class="global-meta-result" href="${target}${encodeURIComponent(poet.slug)}">
+      <a class="global-meta-result is-poet" href="${target}${encodeURIComponent(poet.slug)}">
         <span class="global-meta-kind">\u0634\u0627\u0639\u0631</span>
         <span class="global-meta-main"><strong>${escapeHTML(poet.name)}</strong>
           <small>${escapeHTML(centuryName(poet.birthCenturyHijri))} ${summary}</small></span>

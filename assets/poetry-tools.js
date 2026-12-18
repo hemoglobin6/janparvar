@@ -61,7 +61,7 @@
       const section=item.sectionIndex!==null&&item.sectionIndex!==undefined&&Number(item.sectionIndex)>0
         ? " ? \u0628\u062e\u0634 "+fa(Number(item.sectionIndex)+1) : "";
       const samePoem=Number(item.id)===Number(poem.poemId);
-      return '<div class="poetry-tool-row"><a class="poetry-tool-main" href="'+esc(href)+'"'+(external?' target="_blank" rel="noopener noreferrer"':'')+'><strong>'+esc(title)+(samePoem?' <small>\u0634\u0639\u0631 \u062c\u0627\u0631\u06cc</small>':'')+'</strong><small>'+esc(poetName)+esc(section)+'</small></a>'+(external?'<span class="poetry-tool-score">\u06af\u0646\u062c\u0648\u0631 ?</span>':'')+'</div>';
+      return '<div class="poetry-tool-row"><a class="poetry-tool-main" href="'+esc(href)+'"'+(external?' target="_blank" rel="noopener noreferrer"':'')+'><strong>'+esc(title)+(samePoem?' <small>\u0634\u0639\u0631 \u062c\u0627\u0631\u06cc</small>':'')+'</strong><small><span class="poet-name-inline">'+esc(poetName)+'</span>'+esc(section)+'</small></a>'+(external?'<span class="poetry-tool-score">\u06af\u0646\u062c\u0648\u0631 ?</span>':'')+'</div>';
     }).join("");
     const total=Number(paging.totalCount)||unique.length;
     const totalPages=Math.max(1,Number(paging.totalPages)||1);
