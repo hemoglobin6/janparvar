@@ -766,6 +766,51 @@
     const text=await new Response(stream).text();
     return keepFastCache(fastBucketCache,bucketId,text,8);
   }
+  async function loadFastTermMaps(terms) {
+    const unique=[...new Set((terms||[]).filter(Boolean))];
+    const result=new Map();
+    const missing=[];
+    for(const term of unique) {
+      if(fastTermMapCache.has(term)) {
+        const cached=fastTermMapCache.get(term);
+        fastTermMapCache.delete(term);
+        fastTermMapCache.set(term,cached);
+        result.set(term,cached);
+      } else {
+        result.set(term,new Map());
+        missing.push(term);
+      }
+    }
+    if(!missing.length) return result;
+    const byBucket=new Map();
+    for(const term of missing) {
+      const bucketId=fastSearchBucketId(term);
+      let bucketTerms=byBucket.get(bucketId);
+      if(!bucketTerms) {
+        bucketTerms=[];
+        byBucket.set(bucketId,bucketTerms);
+      }
+      bucketTerms.push(term);
+    }
+    await Promise.all([...byBucket].map(async ([bucketId,bucketTerms])=>{
+      const text=await loadFastBucket(bucketId);
+      const requested=new Set(bucketTerms);
+      const maps=new Map(bucketTerms.map(term=>[term,result.get(term)]));
+      for(const line of text.split(/\r?\n/)) {
+        if(!line) continue;
+        const record=JSON.parse(line);
+        if(!requested.has(record[0])) continue;
+        maps.get(record[0]).set(record[1],{
+          unitCount:record[2],
+          postings:new Map(record[3].map(item=>[item[0],item[1]||[]]))
+        });
+      }
+      for(const term of bucketTerms) {
+        keepFastCache(fastTermMapCache,term,maps.get(term),64);
+      }
+    }));
+    return result;
+  }
   async function loadFastTermMap(term) {
     if(fastTermMapCache.has(term)) {
       const cached=fastTermMapCache.get(term);
@@ -773,19 +818,8 @@
       fastTermMapCache.set(term,cached);
       return cached;
     }
-    const bucketId=fastSearchBucketId(term);
-    const lines=(await loadFastBucket(bucketId)).split(/\r?\n/);
-    const map=new Map();
-    for(const line of lines) {
-      if(!line) continue;
-      const record=JSON.parse(line);
-      if(record[0]!==term) continue;
-      map.set(record[1],{
-        unitCount:record[2],
-        postings:new Map(record[3].map(item=>[item[0],item[1]||[]]))
-      });
-    }
-    return keepFastCache(fastTermMapCache,term,map,64);
+    const maps=await loadFastTermMaps([term]);
+    return maps.get(term)||new Map();
   }
   async function runFastSingleTermSearch(term) {
     const assets=await loadFastSearchAssets();
@@ -912,6 +946,388 @@
     );
     const totalMatches=results.length;
     if(results.length>SEARCH_RESULT_LIMIT) results.length=SEARCH_RESULT_LIMIT;
+    return {
+      results,totalMatches,sourceCount:matchedSources.size,
+      poemMatchCount,curatedPageMatchCount,curatedPoemMatchCount,
+      bucketCount:fastBucketCache.size,ranking:"shard",assets
+    };
+  }
+  function fastEncodedRecord(record) {
+    return {
+      unitCount:record.unitCount,
+      postings:new Map([...record.postings].map(([unitId,positions])=>[
+        unitId,positions.map(position=>position*2)
+      ]))
+    };
+  }
+  function fastEncodeTermMap(termMap) {
+    const encoded=new Map();
+    for(const [sourceId,record] of termMap||[]) {
+      encoded.set(sourceId,fastEncodedRecord(record));
+    }
+    return encoded;
+  }
+  function fastBuildCompoundMap(term,rawMaps) {
+    const combined=new Map();
+    const exact=rawMaps.get(term)||new Map();
+    for(const [sourceId,record] of exact) {
+      combined.set(sourceId,fastEncodedRecord(record));
+    }
+    const characters=Array.from(term);
+    for(let split=2;split<=characters.length-2;split++) {
+      const leftTerm=characters.slice(0,split).join("");
+      const rightTerm=characters.slice(split).join("");
+      const leftMap=rawMaps.get(leftTerm);
+      const rightMap=rawMaps.get(rightTerm);
+      if(!leftMap||!rightMap) continue;
+      for(const [sourceId,leftRecord] of leftMap) {
+        const rightRecord=rightMap.get(sourceId);
+        if(!rightRecord) continue;
+        let destination=combined.get(sourceId);
+        for(const [unitId,leftPositions] of leftRecord.postings) {
+          const rightPositions=rightRecord.postings.get(unitId);
+          if(!rightPositions) continue;
+          // Match makeCompoundMap: the unit contributes to document frequency
+          // even when its two parts are not adjacent and no visible position is added.
+          if(!destination) {
+            destination={unitCount:leftRecord.unitCount,postings:new Map()};
+            combined.set(sourceId,destination);
+          }
+          let target=destination.postings.get(unitId);
+          if(!target) {
+            target=[];
+            destination.postings.set(unitId,target);
+          }
+          const rightSet=new Set(rightPositions);
+          for(const position of leftPositions) {
+            if(!rightSet.has(position+1)) continue;
+            const encoded=position*2+1;
+            if(!target.includes(encoded)) target.push(encoded);
+          }
+        }
+      }
+    }
+    for(const record of combined.values()) {
+      for(const positions of record.postings.values()) positions.sort((a,b)=>a-b);
+    }
+    return combined;
+  }
+  function fastCompareResults(a,b) {
+    return (b.matchedGroupCount||0)-(a.matchedGroupCount||0) ||
+      b.score-a.score ||
+      a.poetSlug.localeCompare(b.poetSlug) ||
+      a.unitId-b.unitId;
+  }
+  async function runFastMultiTermSearch(queryTerms,mode,distance=5) {
+    if(!["and","or","phrase","near","poem"].includes(mode)) {
+      throw new Error("این حالت جستجو در نمایهٔ سریع چندواژه‌ای پشتیبانی نمی‌شود.");
+    }
+    const assets=await loadFastSearchAssets();
+    const uniqueTerms=[...new Set(queryTerms)];
+    const allowJoining=mode!=="phrase";
+    const joinedTerms=[];
+    if(allowJoining) {
+      for(let i=0;i<queryTerms.length-1;i++) {
+        const first=queryTerms[i];
+        const second=queryTerms[i+1];
+        if(second&&!compoundBlockedTerms.has(first)&&!compoundBlockedTerms.has(second)) {
+          joinedTerms.push(first+second);
+        }
+      }
+    }
+    const uniqueJoinedTerms=[...new Set(joinedTerms)];
+    const neededTerms=new Set(uniqueTerms);
+    if(allowJoining) {
+      const addSplits=term=>{
+        const characters=Array.from(term);
+        for(let split=2;split<=characters.length-2;split++) {
+          neededTerms.add(characters.slice(0,split).join(""));
+          neededTerms.add(characters.slice(split).join(""));
+        }
+      };
+      for(const term of uniqueTerms) addSplits(term);
+      for(const term of uniqueJoinedTerms) {
+        neededTerms.add(term);
+        addSplits(term);
+      }
+    }
+    const termMaps=await loadFastTermMaps([...neededTerms]);
+    const exactEncodedMaps=new Map(uniqueTerms.map(term=>[
+      term,fastEncodeTermMap(termMaps.get(term))
+    ]));
+    const compoundMaps=new Map();
+    if(allowJoining) {
+      for(const term of uniqueTerms) {
+        compoundMaps.set(term,fastBuildCompoundMap(term,termMaps));
+      }
+      for(const term of uniqueJoinedTerms) {
+        if(!compoundMaps.has(term)) {
+          compoundMaps.set(term,fastBuildCompoundMap(term,termMaps));
+        }
+      }
+    }
+    const unitMeta=await loadFastUnitMeta();
+    const results=[];
+    const matchedSources=new Set();
+    let totalMatches=0;
+    let poemMatchCount=0;
+    let curatedPageMatchCount=0;
+    let curatedPoemMatchCount=0;
+    const sourceIds=new Set();
+    for(const termMap of exactEncodedMaps.values()) {
+      for(const sourceId of termMap.keys()) sourceIds.add(sourceId);
+    }
+    for(const termMap of compoundMaps.values()) {
+      for(const sourceId of termMap.keys()) sourceIds.add(sourceId);
+    }
+
+    function buildGroups(sourceId) {
+      if(mode==="phrase") {
+        return queryTerms.map(term=>({
+          parts:[term],
+          combinedMap:exactEncodedMaps.get(term)?.get(sourceId)?.postings||new Map(),
+          partMaps:[]
+        }));
+      }
+      const groups=[];
+      for(let i=0;i<queryTerms.length;) {
+        const first=queryTerms[i];
+        const second=queryTerms[i+1];
+        const canJoin=allowJoining&&second&&
+          !compoundBlockedTerms.has(first)&&!compoundBlockedTerms.has(second);
+        const joined=canJoin?first+second:"";
+        const joinedMap=joined
+          ? (compoundMaps.get(joined)?.get(sourceId)?.postings||new Map())
+          : new Map();
+        if(joined&&joinedMap.size>0) {
+          groups.push({
+            parts:[first,second],
+            combinedMap:joinedMap,
+            partMaps:[
+              exactEncodedMaps.get(first)?.get(sourceId)?.postings||new Map(),
+              exactEncodedMaps.get(second)?.get(sourceId)?.postings||new Map()
+            ]
+          });
+          i+=2;
+        } else {
+          groups.push({
+            parts:[first],
+            combinedMap:compoundMaps.get(first)?.get(sourceId)?.postings||new Map(),
+            partMaps:[]
+          });
+          i++;
+        }
+      }
+      return groups;
+    }
+    function validUnitsForGroup(group,lookupMode) {
+      const units=new Set();
+      for(const [unitId,positions] of group.combinedMap) {
+        if(positions?.length) units.add(unitId);
+      }
+      if(!group.partMaps.length) return units;
+      if(lookupMode==="or") {
+        for(const map of group.partMaps) {
+          for(const [unitId,positions] of map) {
+            if(positions?.length) units.add(unitId);
+          }
+        }
+        return units;
+      }
+      const sortedMaps=[...group.partMaps].sort((a,b)=>a.size-b.size);
+      const pivot=sortedMaps[0];
+      const rest=sortedMaps.slice(1);
+      for(const [unitId,positions] of pivot) {
+        if(!positions?.length) continue;
+        if(rest.every(map=>map.get(unitId)?.length)) units.add(unitId);
+      }
+      return units;
+    }
+
+    const orderedSourceIds=[...sourceIds].sort((a,b)=>a-b);
+    for(const sourceId of orderedSourceIds) {
+      const source=assets.sources[sourceId];
+      if(!source) throw new Error("شناسهٔ منبع در نمایهٔ سریع پیدا نشد: "+sourceId);
+      const unitCount=Math.max(1,Number(source.unitCount)||1);
+      const groups=buildGroups(sourceId);
+      if(mode!=="or"&&mode!=="poem"&&
+          groups.some(group=>!group.combinedMap.size&&!group.partMaps.some(map=>map.size))) {
+        continue;
+      }
+      const unitOffset=assets.unitOffsets[sourceId];
+      const poemIndexForUnit=unitId=>{
+        const metaIndex=unitOffset+unitId;
+        return metaIndex>=0&&metaIndex<unitMeta.length
+          ? Math.floor(unitMeta[metaIndex]/8)
+          : -1;
+      };
+      let matchedPoems=null;
+      let candidateSet;
+      if(mode==="phrase"||mode==="and"||mode==="near") {
+        const sets=groups.map(group=>validUnitsForGroup(group,"and"));
+        if(sets.some(set=>!set.size)) continue;
+        sets.sort((a,b)=>a.size-b.size);
+        const pivot=sets[0];
+        candidateSet=new Set();
+        for(const unitId of pivot) {
+          if(sets.every(set=>set.has(unitId))) candidateSet.add(unitId);
+        }
+      } else if(mode==="or") {
+        candidateSet=new Set();
+        for(const group of groups) {
+          for(const unitId of validUnitsForGroup(group,"or")) candidateSet.add(unitId);
+        }
+      } else {
+        const poemSets=[];
+        for(const group of groups) {
+          const set=new Set();
+          for(const unitId of group.combinedMap.keys()) {
+            const poemIndex=poemIndexForUnit(unitId);
+            if(poemIndex>=0) set.add(poemIndex);
+          }
+          if(group.partMaps.length) {
+            const partSets=group.partMaps.map(map=>{
+              const partSet=new Set();
+              for(const unitId of map.keys()) {
+                const poemIndex=poemIndexForUnit(unitId);
+                if(poemIndex>=0) partSet.add(poemIndex);
+              }
+              return partSet;
+            });
+            if(partSets.length&&partSets.every(partSet=>partSet.size)) {
+              const sortedPartSets=[...partSets].sort((a,b)=>a.size-b.size);
+              for(const poemIndex of sortedPartSets[0]) {
+                if(sortedPartSets.every(partSet=>partSet.has(poemIndex))) set.add(poemIndex);
+              }
+            }
+          }
+          poemSets.push(set);
+        }
+        if(poemSets.some(set=>!set.size)) continue;
+        matchedPoems=new Set(poemSets[0]);
+        for(let index=1;index<poemSets.length;index++) {
+          for(const poemIndex of [...matchedPoems]) {
+            if(!poemSets[index].has(poemIndex)) matchedPoems.delete(poemIndex);
+          }
+          if(!matchedPoems.size) break;
+        }
+        if(!matchedPoems.size) continue;
+        candidateSet=new Set();
+        for(const group of groups) {
+          for(const unitId of validUnitsForGroup(group,"or")) {
+            const poemIndex=poemIndexForUnit(unitId);
+            if(poemIndex>=0&&matchedPoems.has(poemIndex)) candidateSet.add(unitId);
+          }
+        }
+      }
+      if(!candidateSet.size) continue;
+      const rankingShard={units:{length:unitCount}};
+      const sourceResults=[];
+      const poemIndexes=new Set();
+      for(const unitId of candidateSet) {
+        const metaIndex=unitOffset+unitId;
+        if(metaIndex<0||metaIndex>=unitMeta.length) {
+          throw new Error("شناسهٔ واحد متن از محدودهٔ فرادادهٔ سریع بیرون است.");
+        }
+        const packed=unitMeta[metaIndex];
+        const unitKind=packed&7;
+        if(unitKind===4) continue;
+        const poemIndex=Math.floor(packed/8);
+        if(mode==="poem"&&matchedPoems&&!matchedPoems.has(poemIndex)) continue;
+        let matchedPositions;
+        if(mode==="phrase") {
+          matchedPositions=phrasePositions(groups.map(group=>group.combinedMap),unitId);
+          if(!matchedPositions.length) continue;
+        } else if(mode==="near") {
+          const occurrences=groups.flatMap(group=>{
+            if(group.parts.length<2) {
+              return [groupOccurrences(group,unitId,"and")];
+            }
+            const joinedPositions=expandOccurrences(group.combinedMap.get(unitId)||[]);
+            return group.parts.map((part,index)=>{
+              const sourcePositions=group.partMaps[index]?.get(unitId)||[];
+              const joinedAsTokenPositions=joinedPositions.map(position=>encodeOccurrence(position,1));
+              return [...new Set([...sourcePositions,...joinedAsTokenPositions])];
+            });
+          });
+          if(occurrences.some(items=>!items.length)) continue;
+          matchedPositions=proximityPositions(occurrences,distance||5);
+          if(!matchedPositions.length) continue;
+        } else if(mode==="and") {
+          matchedPositions=[];
+          let all=true;
+          for(const group of groups) {
+            const occurrences=groupOccurrences(group,unitId,"and");
+            if(!occurrences.length) { all=false; break; }
+            matchedPositions.push(...expandOccurrences(occurrences));
+          }
+          if(!all||!matchedPositions.length) continue;
+        } else if(mode==="poem") {
+          matchedPositions=[];
+          for(const group of groups) {
+            const occurrences=groupOccurrences(group,unitId,"or");
+            matchedPositions.push(...expandOccurrences(occurrences));
+          }
+          if(!matchedPositions.length) continue;
+        } else {
+          matchedPositions=[];
+          let present=0;
+          for(const group of groups) {
+            const occurrences=groupOccurrences(group,unitId,"or");
+            if(occurrences.length) {
+              present++;
+              matchedPositions.push(...expandOccurrences(occurrences));
+            }
+          }
+          if(!present) continue;
+        }
+        const rankingGroups=buildRankingGroups(groups,unitId,mode);
+        const features=evaluateRankingFeatures(rankingGroups);
+        const score=calculateRankingScore(rankingShard,rankingGroups,features);
+        const uniquePositions=[...new Set(matchedPositions)].sort((a,b)=>a-b);
+        poemIndexes.add(poemIndex);
+        const row={
+          __fast:true,
+          sourceId,
+          unitId,
+          poetSlug:source.slug,
+          poetName:source.name,
+          readerMode:source.readerMode||"poems",
+          score,
+          matchedGroupCount:features.matchedGroupCount,
+          queryGroupCount:features.queryGroupCount,
+          proximitySpan:features.proximitySpan,
+          orderedMatch:features.ordered,
+          matchedPositions:uniquePositions,
+          ranking:"shard",
+          __fastPoemKey:source.slug+"::"+poemIndex
+        };
+        if(mode==="poem") {
+          // Stable grouping fields before metadata hydration; hydration keeps
+          // __fastPoemKey and fills the authoritative poem fields.
+          row.__fastPoemIndex=poemIndex;
+          row.poemId="__fast__:"+sourceId+":"+poemIndex;
+          row.unitType=({1:"couplet",2:"paragraph",3:"paragraph",5:"poem"})[unitKind]||"paragraph";
+          row.verseOrder=unitId;
+        }
+        sourceResults.push(row);
+      }
+      if(!sourceResults.length) continue;
+      matchedSources.add(source.slug);
+      totalMatches+=sourceResults.length;
+      poemMatchCount+=poemIndexes.size;
+      if(source.recordType==="curated-edition"&&source.readerMode==="pages") {
+        curatedPageMatchCount+=poemIndexes.size;
+      } else if(source.recordType==="curated-edition"&&source.readerMode==="poems") {
+        curatedPoemMatchCount+=poemIndexes.size;
+      }
+      // Keep only the global top list while preserving exact total and poem counts.
+      const merged=results.concat(sourceResults);
+      merged.sort(fastCompareResults);
+      if(merged.length>SEARCH_RESULT_LIMIT) merged.length=SEARCH_RESULT_LIMIT;
+      results.length=0;
+      results.push(...merged);
+    }
     return {
       results,totalMatches,sourceCount:matchedSources.size,
       poemMatchCount,curatedPageMatchCount,curatedPoemMatchCount,
@@ -3226,7 +3642,7 @@
 
     const poemWideMatches = new Set();
     if (mode === "poem") {
-      for (const poemId of allowedPoems) {
+      for (const poemId of allowedPoems || shard.poems.keys()) {
         const allGroupsMatch = groups.every(group => {
           const joinedFound = [...group.combinedMap.keys()].some(id => shard.units[id]?.[0] === poemId);
           if (joinedFound) return true;
@@ -4259,6 +4675,47 @@
           status.textContent = "نمایهٔ سریع در دسترس نبود؛ مسیر کامل جست‌وجو اجرا می‌شود…";
         }
       }
+      if (!localServerSearch && !staticPrecomputedSearch && !meilisearchSearch &&
+          !hasSearchFilters && !selectedValues("polity").length &&
+          !morphForms?.length && !morphPhraseForms.length &&
+          queryTerms.length >= 2 && ["and","or","phrase","near","poem"].includes(mode)) {
+        status.textContent = "در حال جست‌وجوی نمایهٔ سریع چندواژه‌ای…";
+        try {
+          const fastResult = await runFastMultiTermSearch(queryTerms,mode,filters.distance);
+          await hydrateFastRows(fastResult.results.slice(0,pageSize));
+          results = fastResult.results;
+          totalMatches = fastResult.totalMatches;
+          completed = fastResult.sourceCount;
+          fastSearchState = {
+            terms:queryTerms.slice(),
+            results,
+            sourceCount:fastResult.sourceCount,
+            totalMatches:fastResult.totalMatches
+          };
+          const addFastCount = (target,count) => {
+            const safeCount = Math.min(1000000,Math.max(0,Number(count) || 0));
+            for (let index=0;index<safeCount;index++) target.add(index);
+          };
+          addFastCount(poemMatchKeys,fastResult.poemMatchCount);
+          addFastCount(curatedPageMatchKeys,fastResult.curatedPageMatchCount);
+          addFastCount(curatedPoemMatchKeys,fastResult.curatedPoemMatchCount);
+          lastSearch.performance = {
+            sourceCount:fastResult.sourceCount,
+            precomputed:true,
+            indexed:true,
+            ranking:fastResult.ranking || "shard",
+            bucketCount:fastBucketCache.size,
+            resultCount:fastResult.totalMatches,
+            queryTermCount:queryTerms.length,
+            queryMode:mode
+          };
+          staticPrecomputedSearch = true;
+        } catch (error) {
+          fastSearchState = null;
+          console.warn("Dynamic multi-term term-bucket search unavailable; using the full index.",error);
+          status.textContent = "نمایهٔ سریع چندواژه‌ای در دسترس نبود؛ مسیر کامل جست‌وجو اجرا می‌شود…";
+        }
+      }
       if (!localServerSearch && !staticPrecomputedSearch && !meilisearchSearch) {
         const deviceMemoryGiB = typeof navigator !== "undefined" ? (Number(navigator.deviceMemory) || 4) : 4;
         const staticBatchSize = Math.max(2,Math.min(6,Math.floor(deviceMemoryGiB*0.75)));
@@ -4707,7 +5164,7 @@
         displayRows.push(match);
         continue;
       }
-      const key = match.poetSlug + "::" + match.poemId;
+      const key = match.__fastPoemKey || (match.poetSlug + "::" + match.poemId);
       if (!grouped.has(key)) {
         const group = {primary:match,matches:[]};
         grouped.set(key,group);
@@ -4740,8 +5197,11 @@
     const rows = displayRows.slice(start, start + pageSize);
     if (activeFastState) {
       output.innerHTML = '<div class="empty-detail">در حال دریافت متن و فرادادهٔ نتایج این صفحه…</div>';
+      const fastRows = showPoemGroup
+        ? rows.flatMap(entry => Array.isArray(entry.matches) ? entry.matches : [entry])
+        : rows;
       try {
-        await hydrateFastRows(rows);
+        await hydrateFastRows(fastRows);
       } catch (error) {
         if (renderVersion === fastRenderVersion && fastSearchState === activeFastState) {
           output.innerHTML = '<div class="empty-detail">دریافت متن نتایج ناموفق بود: ' + esc(error.message) + '</div>';
@@ -4752,6 +5212,13 @@
       }
       if (renderVersion !== fastRenderVersion || fastSearchState !== activeFastState ||
           currentPage !== requestedPage) return;
+      if (showPoemGroup) {
+        for (const entry of rows) {
+          if (!Array.isArray(entry.matches)) continue;
+          entry.matches.sort((a,b) => a.verseOrder-b.verseOrder);
+          entry.primary = entry.matches[0] || entry.primary;
+        }
+      }
     }
     const cards = rows.map(entry => {
       const grouped = showPoemGroup && Array.isArray(entry.matches);
