@@ -445,13 +445,14 @@
     Ghete:"قطعه", qetee:"قطعه", qitah:"قطعه",
     TarjeeBand:"ترجیع‌بند", "tarji-band":"ترجیع‌بند",
     TarkibBand:"ترکیب‌بند", "tarkib-band":"ترکیب‌بند",
+    Marsiya:"مرثیه", marsiya:"مرثیه", Sakinama:"ساقی‌نامه", sakinama:"ساقی‌نامه",
     MultiBand:"چندبندی", mukhammas:"مخمّس",
     Mosammat3:"مسمّط (۳)", Mosammat4:"مسمّط (۴)",
     ChaharPare:"چهارپاره", Generic:"قالب عمومی", unclassified:"قالب عمومی"
   }[String(value || "").trim()] || value || "قالب نامشخص");
   async function loadManifest() {
     if (manifestPromise) return manifestPromise;
-    manifestPromise = fetch("./data/full/research-manifest.json?v=janparvar-online-static-20261206-r1", {cache:"force-cache"})
+    manifestPromise = fetch("./data/full/research-manifest.json?v=janparvar-online-static-20261217-r1", {cache:"force-cache"})
       .then(response => {
         if (!response.ok) throw new Error("دریافت فرادادهٔ میز پژوهش ناموفق بود: HTTP " + response.status);
         return response.json();
@@ -476,7 +477,7 @@
     facetManifestPromise = (async () => {
       let data = null;
       try {
-        const response = await fetch("./data/full/research-facets.json.gz?v=janparvar-online-static-20261206-r1", {cache:"force-cache"});
+        const response = await fetch("./data/full/research-facets.json.gz?v=janparvar-online-static-20261217-r1", {cache:"force-cache"});
         if (response.ok && response.status !== 204 && response.status !== 205 &&
             typeof DecompressionStream === "function") {
           const bytes = await response.arrayBuffer();
@@ -489,7 +490,7 @@
         console.warn("نمایهٔ فیلترهای پژوهش از مسیر GZIP دریافت نشد.", error);
       }
       if (!data) {
-        const response = await fetch("./data/full/research-facets.json?v=janparvar-online-static-20261206-r1", {cache:"force-cache"});
+        const response = await fetch("./data/full/research-facets.json?v=janparvar-online-static-20261217-r1", {cache:"force-cache"});
         if (!response.ok) throw new Error("دریافت نمایهٔ فیلترهای وابسته ناموفق بود: HTTP " + response.status);
         data = await response.json();
       }
@@ -516,7 +517,7 @@
     const task = (async () => {
       let data = null;
       try {
-        const response = await fetch("./data/full/research/" + encodeURIComponent(entry.slug) + ".json.gz?v=janparvar-online-static-20261206-r1", {cache:"force-cache"});
+        const response = await fetch("./data/full/research/" + encodeURIComponent(entry.slug) + ".json.gz?v=janparvar-online-static-20261217-r1", {cache:"force-cache"});
         if (response.ok && typeof DecompressionStream === "function") {
           const stream = new Blob([await response.arrayBuffer()]).stream()
             .pipeThrough(new DecompressionStream("gzip"));
@@ -526,7 +527,7 @@
         console.warn("نمایهٔ فشرده در دسترس نبود؛ نسخهٔ خام امتحان می‌شود.", error);
       }
       if (!data) {
-        const response = await fetch("./data/full/research/" + encodeURIComponent(entry.slug) + ".json?v=janparvar-online-static-20261206-r1", {cache:"force-cache"});
+        const response = await fetch("./data/full/research/" + encodeURIComponent(entry.slug) + ".json?v=janparvar-online-static-20261217-r1", {cache:"force-cache"});
         if (!response.ok) throw new Error("نمایهٔ " + entry.name + " دریافت نشد: HTTP " + response.status);
         data = await response.json();
       }
@@ -555,13 +556,14 @@
     if (staticSearchCacheManifest) return staticSearchCacheManifest;
     if (staticSearchCacheManifestPromise) return staticSearchCacheManifestPromise;
     staticSearchCacheManifestPromise = (async () => {
-      const response = await fetch("./data/full/search-cache/manifest.json?v=online-search-cache-20261206-r1", {cache:"force-cache"});
+      const response = await fetch("./data/full/search-cache/manifest.json?v=online-search-cache-20261217-r1", {cache:"force-cache"});
       if (!response.ok) throw new Error("Static search cache manifest unavailable: HTTP " + response.status);
       const data = await response.json();
       const corpus = await loadManifest();
       if (data.schemaVersion !== "1.0.0" ||
           data.indexType !== "janparvar-static-precomputed-search-manifest" ||
-          data.sourceCommit !== corpus.sourceCommit || !data.terms || typeof data.terms !== "object") {
+          data.sourceCommit !== corpus.sourceCommit ||
+          data.sourceCount !== corpus.poets.length || !data.terms || typeof data.terms !== "object") {
         throw new Error("Static search cache does not match the current corpus.");
       }
       staticSearchCacheManifest = data;
@@ -586,7 +588,7 @@
     const entry = manifest?.terms?.[normalizedTerm];
     if (!entry || typeof entry.file !== "string" || !/^[a-z0-9-]+\.json\.gz$/.test(entry.file)) return null;
     if (typeof DecompressionStream !== "function") return null;
-    const response = await fetch("./data/full/search-cache/" + encodeURIComponent(entry.file) + "?v=online-search-cache-20261206-r1", {cache:"force-cache"});
+    const response = await fetch("./data/full/search-cache/" + encodeURIComponent(entry.file) + "?v=online-search-cache-20261217-r1", {cache:"force-cache"});
     if (!response.ok) return null;
     const compressed = await response.arrayBuffer();
     const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
@@ -594,7 +596,8 @@
     const corpus = await loadManifest();
     if (data.schemaVersion !== "1.0.0" ||
         data.indexType !== "janparvar-static-precomputed-search" ||
-        data.sourceCommit !== corpus.sourceCommit || data.queryTerm !== normalizedTerm ||
+        data.sourceCommit !== corpus.sourceCommit ||
+        data.sourceCount !== corpus.poets.length || data.queryTerm !== normalizedTerm ||
         data.mode !== "and" || !Array.isArray(data.results)) return null;
     staticSearchCacheResults.set(normalizedTerm,data);
     while (staticSearchCacheResults.size > 4) staticSearchCacheResults.delete(staticSearchCacheResults.keys().next().value);
@@ -610,7 +613,7 @@
   const fastTermMapCache = new Map();
   const fastTextChunkCache = new Map();
   const fastPoemChunkCache = new Map();
-  const FAST_SEARCH_ASSET_VERSION = "online-fast-search-20261214-r1";
+  const FAST_SEARCH_ASSET_VERSION = "online-fast-search-20261217-r1";
 
   function keepFastCache(map,key,value,limit) {
     if (map.has(key)) map.delete(key);

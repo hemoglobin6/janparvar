@@ -77,16 +77,32 @@ def read_gzip_json(path: Path) -> dict[str, Any]:
         return json.load(handle)
 
 
+def is_bibliographic_only_record(record: dict[str, Any]) -> bool:
+    """A curated page reader without poems stays catalogue/library-only."""
+    if record.get("recordType") != "curated-edition":
+        return False
+    curated = record.get("curatedEdition")
+    if not isinstance(curated, dict):
+        return False
+    return int(curated.get("poemCount") or 0) == 0 and int(curated.get("pageCount") or 0) > 0
+
+
 def select_source_entries(manifest: dict[str, Any], catalog: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Select the complete catalogue corpus without source/status exclusions."""
     entries = manifest.get("poets") or []
     entries_by_slug = {str(item.get("slug")): item for item in entries if item.get("slug")}
     if len(entries_by_slug) != len(entries):
         raise RuntimeError("The full-text manifest contains duplicate or missing slugs.")
-    catalog_slugs = {str(item.get("slug")) for item in (catalog.get("poets") or []) if item.get("slug")}
-    if set(entries_by_slug) != catalog_slugs:
-        missing = sorted(catalog_slugs - set(entries_by_slug))
-        extra = sorted(set(entries_by_slug) - catalog_slugs)
+    catalog_entries = [item for item in (catalog.get("poets") or []) if item.get("slug")]
+    catalog_slugs = {str(item.get("slug")) for item in catalog_entries}
+    indexed_catalog_slugs = {
+        str(item.get("slug"))
+        for item in catalog_entries
+        if not is_bibliographic_only_record(item)
+    }
+    if set(entries_by_slug) != indexed_catalog_slugs:
+        missing = sorted(indexed_catalog_slugs - set(entries_by_slug))
+        extra = sorted(set(entries_by_slug) - indexed_catalog_slugs)
         raise RuntimeError(
             "Unified corpus/catalogue mismatch: "
             f"missing_in_manifest={missing[:10]}, extra_in_manifest={extra[:10]}."

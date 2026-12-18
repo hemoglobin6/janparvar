@@ -8477,3 +8477,52 @@ body:has(#linguisticOutput:not([hidden])) .site-footer{display:none}
 @media (max-width:760px){
   .browse-header-actions{justify-content:flex-start;gap:8px}
 }
+
+/* Phase 181 — one proportional desktop reading column for every poet. */
+@media (min-width:900px){
+  #app .reader-workspace-main{
+    --reader-desktop-column:76.5%;
+    --reader-desktop-column-max:1100px;
+  }
+  #app .reader-workspace-main>.reader-toolbar,
+  #app .reader-workspace-main>.reader-in-work-results,
+  #app .reader-workspace-main>#readerPage,
+  #app .reader-workspace-main>.reader-personal-actions,
+  #app .reader-workspace-main>.poem-comments,
+  #app .reader-workspace-main>.reader-prev-next{
+    width:var(--reader-desktop-column)!important;
+    max-width:var(--reader-desktop-column-max)!important;
+    margin-left:auto!important;
+    margin-right:auto!important;
+    box-sizing:border-box!important;
+  }
+  #app .reader-workspace-main>.reader-toolbar{
+    margin-top:8px!important;
+    margin-bottom:10px!important;
+    border-radius:16px!important;
+  }
+  #app .reader-workspace-main>#readerPage{
+    margin-top:0!important;
+    margin-bottom:12px!important;
+    border-radius:16px!important;
+  }
+  #app .reader-workspace-main>.reader-in-work-results,
+  #app .reader-workspace-main>.reader-personal-actions,
+  #app .reader-workspace-main>.poem-comments{
+    margin-top:12px!important;
+    margin-bottom:12px!important;
+    border-radius:16px!important;
+  }
+  #app .reader-workspace-main>.reader-prev-next{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:10px!important;
+    margin-top:12px!important;
+    margin-bottom:12px!important;
+  }
+  #app .reader-workspace-main>.reader-prev-next>.reader-neighbor{
+    min-width:0!important;
+    min-height:64px!important;
+    box-sizing:border-box!important;
+    border-radius:16px!important;
+  }
+}

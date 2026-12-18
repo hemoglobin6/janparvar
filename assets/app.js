@@ -11,7 +11,7 @@ const readerPackPromises = new Map();
 
 async function loadCanonicalLibrary() {
   if (canonicalLibraryPromise) return canonicalLibraryPromise;
-  canonicalLibraryPromise = fetch("./data/library.json", {cache:"force-cache"})
+  canonicalLibraryPromise = fetch("./data/library.json?v=library-fatali-20261217-r1", {cache:"force-cache"})
     .then(response => {
       if (!response.ok) throw new Error("دریافت ثبت‌نامهٔ کتابخانه ناموفق بود: HTTP " + response.status);
       return response.json();
@@ -102,7 +102,7 @@ async function loadTitleIndex() {
   if (titleIndexPromise) return titleIndexPromise;
   titleIndexPromise = (async () => {
     try {
-      const compressed = await fetch("./data/title-index.json.gz", {cache:"force-cache"});
+      const compressed = await fetch("./data/title-index.json.gz?v=title-index-fatali-20261217-r1", {cache:"force-cache"});
       if (compressed.ok && typeof DecompressionStream === "function") {
         const bytes = await compressed.arrayBuffer();
         const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
@@ -112,7 +112,7 @@ async function loadTitleIndex() {
     } catch (compressedError) {
       console.warn("Compressed title index unavailable; using JSON fallback.", compressedError);
     }
-    const fallback = await fetch("./data/title-index.json", {cache:"force-cache"});
+    const fallback = await fetch("./data/title-index.json?v=title-index-fatali-20261217-r1", {cache:"force-cache"});
     if (!fallback.ok) throw new Error("نمایهٔ عنوان آثار دریافت نشد: HTTP " + fallback.status);
     const data = await fallback.json();
     if (!Array.isArray(data.records)) throw new Error("ساختار نمایهٔ عنوان آثار معتبر نیست.");

@@ -39,8 +39,8 @@ TERMS = [
     "\u062c\u0647\u0627\u0646",            # جهان
     "\u0645\u0633\u062a\u06cc",            # مستی
     "\u062d\u06a9\u06cc\u0645",            # حکیم
-    "\u062e\u0648\u0634\u0646\u0648\u06cc\u0633",  # خوشنویس (only in the 249th shard)
-    "\u062a\u0648\u0646\u06cc",            # تونی (curated-edition source)
+    "\u062e\u0627\u0642\u0627\u0646",      # خاقان (curated Fath-Ali Shah edition)
+    "\u0686\u0634\u0645\u062a",            # چشمت (rare; curated Fath-Ali Shah edition)
 ]
 
 

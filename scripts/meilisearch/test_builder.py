@@ -59,6 +59,60 @@ class PersianNormalizationTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Unified corpus/catalogue mismatch"):
             build_index.select_source_entries(manifest, catalog)
 
+    def test_unified_selection_exempts_bibliographic_only_catalogue_record(self):
+        manifest = {
+            "poets": [
+                {"slug": "indexed-edition", "sourceCommit": None, "sha256": "abc"},
+            ]
+        }
+        catalog = {
+            "poets": [
+                {"slug": "indexed-edition"},
+                {
+                    "slug": "bibliographic-only",
+                    "recordType": "curated-edition",
+                    "curatedEdition": {"poemCount": 0, "pageCount": 1},
+                },
+            ]
+        }
+        selected = build_index.select_source_entries(manifest, catalog)
+        self.assertEqual(set(selected), {"indexed-edition"})
+
+    def test_unified_selection_rejects_bibliographic_only_manifest_entry(self):
+        manifest = {
+            "poets": [
+                {"slug": "indexed-edition"},
+                {"slug": "bibliographic-only"},
+            ]
+        }
+        catalog = {
+            "poets": [
+                {"slug": "indexed-edition"},
+                {
+                    "slug": "bibliographic-only",
+                    "recordType": "curated-edition",
+                    "curatedEdition": {"poemCount": 0, "pageCount": 1},
+                },
+            ]
+        }
+        with self.assertRaisesRegex(RuntimeError, "extra_in_manifest=\\['bibliographic-only'\\]"):
+            build_index.select_source_entries(manifest, catalog)
+
+    def test_unified_selection_rejects_missing_curated_poem_record(self):
+        manifest = {"poets": [{"slug": "present"}]}
+        catalog = {
+            "poets": [
+                {"slug": "present"},
+                {
+                    "slug": "missing-poems",
+                    "recordType": "curated-edition",
+                    "curatedEdition": {"poemCount": 311, "pageCount": 0},
+                },
+            ]
+        }
+        with self.assertRaisesRegex(RuntimeError, "missing_in_manifest=\\['missing-poems'\\]"):
+            build_index.select_source_entries(manifest, catalog)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
