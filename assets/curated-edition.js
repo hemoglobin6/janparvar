@@ -53,7 +53,7 @@
   }
 
   function readerPreferences() {
-    const prefs = {font:25, line:1.85, width:"normal", theme:"paper", fontFamily:"classic"};
+    const prefs = {font:25, line:1.85, width:"normal", theme:"paper", fontFamily:"naskh"};
     try {
       const saved = JSON.parse(localStorage.getItem("edabiyat-reading-prefs") || "null");
       if (saved) {
@@ -61,7 +61,7 @@
         prefs.line = saved.line === 2.1? 2.1: 1.85;
         prefs.width = saved.width === "wide"? "wide": "normal";
         prefs.theme = ["paper","light","dark"].includes(saved.theme)? saved.theme: "paper";
-        prefs.fontFamily = ["tahoma","naskh"].includes(saved.fontFamily)? saved.fontFamily: "classic";
+        prefs.fontFamily = ["classic","tahoma","naskh"].includes(saved.fontFamily) ? saved.fontFamily : "naskh";
       }
     } catch {}
     if (window.matchMedia("(max-width: 600px)").matches) {
@@ -739,6 +739,7 @@
         button.setAttribute("aria-pressed", String(button.dataset.readerTheme === prefs.theme)));
       toolbar.querySelectorAll("[data-reader-font]").forEach(button =>
         button.setAttribute("aria-pressed", String(button.dataset.readerFont === prefs.fontFamily)));
+      window.ReaderToolbar?.fitTitles?.(document);
     }
     toolbar.addEventListener("click", event => {
       const actionButton = event.target.closest("[data-reader-action]");
@@ -753,8 +754,8 @@
       } else if (themeButton) {
         prefs.theme = themeButton.dataset.readerTheme;
       } else if (fontButton) {
-        prefs.fontFamily = ["tahoma", "naskh"].includes(fontButton.dataset.readerFont)
-          ? fontButton.dataset.readerFont : "classic";
+        prefs.fontFamily = ["classic", "tahoma", "naskh"].includes(fontButton.dataset.readerFont)
+          ? fontButton.dataset.readerFont : "naskh";
       } else {
         return;
       }
@@ -771,6 +772,7 @@
       paint();
     });
     paint();
+    if (document.fonts?.ready) document.fonts.ready.then(() => window.ReaderToolbar?.fitTitles?.(document));
 
     const bookmarkButton = toolbar.querySelector("#bookmarkPoem");
     bookmarkButton?.addEventListener("click", () => {
@@ -1260,5 +1262,6 @@
 
   window.PoetProfile?.registerSourceAdapter("curated-poetry", window.renderCuratedEdition);
   window.PoetProfile?.registerSourceAdapter("poems", window.renderCuratedPoemEdition);
+  window.addEventListener("resize", () => window.ReaderToolbar?.fitTitles?.(document), {passive: true});
 })();
 

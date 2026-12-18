@@ -228,12 +228,12 @@
    app.querySelector("#readerWorkSearchClear")?.addEventListener("click",()=>{workSearchInput.value="";runWorkSearch();workSearchInput.focus();});
   }catch(e){if(location.hash===route)app.innerHTML=`<section class="error-card"><h2>فهرست آثار بارگذاری نشد</h2><p>${esc(e.message)}</p><a class="btn-secondary" href="#/poet/${slug}">بازگشت</a></section>`;}
  }
- function settings(){const s={font:25,line:1.85,width:"normal",theme:"paper",fontFamily:"classic"};try{const v=JSON.parse(localStorage.getItem("edabiyat-reading-prefs")||"null");if(v){s.font=Math.max(12,Math.min(40,+v.font||25));s.line=v.line===2.1?2.1:1.85;s.width=v.width==="wide"?"wide":"normal";s.theme=["paper","light","dark"].includes(v.theme)?v.theme:"paper";s.fontFamily=["tahoma","naskh"].includes(v.fontFamily)?v.fontFamily:"classic";}if(window.matchMedia("(max-width: 600px)").matches){const mobileFont=localStorage.getItem("edabiyat-mobile-reading-font");s.font=mobileFont===null?25:Math.max(12,Math.min(25,+mobileFont||25));}}catch{}s.font=Math.max(12,Math.min(40,s.font));return s;}
+ function settings(){const s={font:25,line:1.85,width:"normal",theme:"paper",fontFamily:"naskh"};try{const v=JSON.parse(localStorage.getItem("edabiyat-reading-prefs")||"null");if(v){s.font=Math.max(12,Math.min(40,+v.font||25));s.line=v.line===2.1?2.1:1.85;s.width=v.width==="wide"?"wide":"normal";s.theme=["paper","light","dark"].includes(v.theme)?v.theme:"paper";s.fontFamily=["classic","tahoma","naskh"].includes(v.fontFamily)?v.fontFamily:"naskh";}if(window.matchMedia("(max-width: 600px)").matches){const mobileFont=localStorage.getItem("edabiyat-mobile-reading-font");s.font=mobileFont===null?25:Math.max(12,Math.min(25,+mobileFont||25));}}catch{}s.font=Math.max(12,Math.min(40,s.font));return s;}
  function displayFont(font){const size=window.matchMedia("(max-width: 600px)").matches?Math.max(12,Math.min(17,font*.68)):font;return Math.round(size);}
  function fitMobileHemistichs(){const page=document.getElementById("readerPage");if(!page)return;const mobile=window.matchMedia("(max-width: 600px)").matches;page.style.setProperty("--reader-font-size",settings().font+"px");page.querySelectorAll(".reader-half").forEach(line=>{line.style.fontSize="";line.style.whiteSpace="";if(!mobile)return;line.style.whiteSpace="nowrap";let size=parseFloat(getComputedStyle(page.querySelector(".reader-poem-body")).fontSize)||17;line.style.fontSize=size+"px";while(line.scrollWidth>line.clientWidth+1&&size>9.5){size=Math.max(9.5,size-.5);line.style.fontSize=size+"px";}});const output=document.getElementById("readerFontSize");if(output)output.textContent=fa(displayFont(settings().font));}
  function save(s){try{if(window.matchMedia("(max-width: 600px)").matches){localStorage.setItem("edabiyat-mobile-reading-font",String(s.font));const shared=JSON.parse(localStorage.getItem("edabiyat-reading-prefs")||"{}");shared.line=s.line;shared.width=s.width;shared.theme=s.theme;shared.fontFamily=s.fontFamily;localStorage.setItem("edabiyat-reading-prefs",JSON.stringify(shared));}else localStorage.setItem("edabiyat-reading-prefs",JSON.stringify(s));}catch{}}
  function marks(){try{const a=JSON.parse(localStorage.getItem("edabiyat-bookmarks")||"[]");return Array.isArray(a)?a:[];}catch{return[];}}
- function paint(s){const el=document.getElementById("readerPage");if(!el)return;el.dataset.readingTheme=s.theme;el.dataset.readerWidth=s.width;el.dataset.readerFont=s.fontFamily;el.style.setProperty("--reader-font-size",s.font+"px");el.style.setProperty("--reader-line-height",s.line);document.querySelectorAll("[data-reader-theme]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.readerTheme===s.theme)));document.querySelectorAll("button[data-reader-font]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.readerFont===s.fontFamily)));for(const [key,val] of [["width",s.width==="wide"],["line",s.line>2.0]]){const b=document.querySelector(`[data-reader-action="${key}"]`);if(b)b.setAttribute("aria-pressed",String(val));}fitMobileHemistichs();}
+ function paint(s){const el=document.getElementById("readerPage");if(!el)return;el.dataset.readingTheme=s.theme;el.dataset.readerWidth=s.width;el.dataset.readerFont=s.fontFamily;el.style.setProperty("--reader-font-size",s.font+"px");el.style.setProperty("--reader-line-height",s.line);document.querySelectorAll("[data-reader-theme]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.readerTheme===s.theme)));document.querySelectorAll("button[data-reader-font]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.readerFont===s.fontFamily)));for(const [key,val] of [["width",s.width==="wide"],["line",s.line>2.0]]){const b=document.querySelector(`[data-reader-action="${key}"]`);if(b)b.setAttribute("aria-pressed",String(val));}fitMobileHemistichs();window.ReaderToolbar?.fitTitles?.(document);}
  const shokatHemistichSwaps=new Map([
   [9000001,[14,16,69,110,133,143,146,151,160,180,181,188,229,232,250,261]],
   [9000003,[301,302,306,330,331,379,385,404,410,418,433,442,450]],
@@ -325,7 +325,8 @@
    window.ReaderWorksNavigation?.attach(app,{items:d.poems,categories:poet.categories,currentId:p.id,hrefForItem:item=>"#/read/"+encodeURIComponent(slug)+"/"+item.id});
    window.JanparvarPoemComments?.mount({root:app,poetSlug:slug,poemId:Number(p.id)});
    fitMobileHemistichs();
-   if(document.fonts?.ready)document.fonts.ready.then(fitMobileHemistichs);
+   window.ReaderToolbar?.fitTitles?.(document);
+   if(document.fonts?.ready)document.fonts.ready.then(()=>{fitMobileHemistichs();window.ReaderToolbar?.fitTitles?.(document);});
    const personalToolbar=app.querySelector("#readerVerseActions");
    const personalFeedback=app.querySelector("#readerPersonalFeedback");
    let selectedVerseOrder=null;
@@ -408,7 +409,7 @@
    });
    app.querySelector("#readerControls")?.addEventListener("click",e=>{const b=e.target.closest("[data-reader-action]");if(!b)return;const v=settings();const mobile=window.matchMedia("(max-width: 600px)").matches;if(b.dataset.readerAction==="font-up")v.font=mobile?Math.min(25,v.font+1/.68):Math.min(40,v.font+2);if(b.dataset.readerAction==="font-down")v.font=mobile?Math.max(12,v.font-1/.68):Math.max(12,v.font-2);if(b.dataset.readerAction==="line")v.line=v.line>2.0?1.85:2.1;if(b.dataset.readerAction==="width")v.width=v.width==="wide"?"normal":"wide";save(v);paint(v);document.getElementById("readerFontSize").textContent=fa(displayFont(v.font));});
    app.querySelector(".reader-theme-picks")?.addEventListener("click",e=>{const b=e.target.closest("[data-reader-theme]");if(!b)return;const v=settings();v.theme=b.dataset.readerTheme;save(v);paint(v);});
-   app.querySelector(".reader-font-picks")?.addEventListener("click",e=>{const b=e.target.closest("[data-reader-font]");if(!b)return;const v=settings();v.fontFamily=["tahoma","naskh"].includes(b.dataset.readerFont)?b.dataset.readerFont:"classic";save(v);paint(v);});
+   app.querySelector(".reader-font-picks")?.addEventListener("click",e=>{const b=e.target.closest("[data-reader-font]");if(!b)return;const v=settings();v.fontFamily=["classic","tahoma","naskh"].includes(b.dataset.readerFont)?b.dataset.readerFont:"naskh";save(v);paint(v);});
    const poemBookmarkButton=document.getElementById("bookmarkPoem");
    const paintPoemBookmark=has=>{
     const current=marks();
@@ -543,6 +544,6 @@
    }));
   }catch(e){if(location.hash===route)app.innerHTML=`<section class="error-card"><h2>خواندن شعر ممکن نشد</h2><p>${esc(e.message)}</p><a class="btn-secondary" href="#/poet/${slug}">بازگشت</a></section>`;}
  }
- window.addEventListener("resize",fitMobileHemistichs,{passive:true});
+ window.addEventListener("resize",()=>{fitMobileHemistichs();window.ReaderToolbar?.fitTitles?.(document);},{passive:true});
  window.renderWork=renderWork;window.renderReader=renderReader;
 })();

@@ -12,7 +12,7 @@
       line: Number(prefs.line) === 2.1 ? 2.1 : 1.85,
       width: prefs.width === "wide" ? "wide" : "normal",
       theme: ["paper", "light", "dark"].includes(prefs.theme) ? prefs.theme : "paper",
-      fontFamily: ["tahoma", "naskh"].includes(prefs.fontFamily) ? prefs.fontFamily : "classic"
+      fontFamily: ["classic", "tahoma", "naskh"].includes(prefs.fontFamily) ? prefs.fontFamily : "naskh"
     };
     const key = escapeHtml(bookmarkKey);
     const scope = escapeHtml(searchScope || "مجموعهٔ آثار");
@@ -55,5 +55,28 @@
       ? Math.round(Math.max(12, Math.min(17, Number(font) * 0.68)))
       : Math.round(Number(font) || 25);
   }
-  window.ReaderToolbar = Object.freeze({render});
+  function fitTitles(root = document) {
+    if (!root || typeof root.querySelectorAll !== "function") return;
+    root.querySelectorAll(".reader-poem-title h2").forEach(title => {
+      title.style.removeProperty("font-size");
+      const width = title.clientWidth;
+      if (!width) return;
+      const base = parseFloat(getComputedStyle(title).fontSize) || 20;
+      const min = window.matchMedia("(max-width: 600px)").matches ? 11 : 12;
+      if (title.scrollWidth > width + 0.5) {
+        const ratio = width / Math.max(1, title.scrollWidth);
+        let size = Math.max(min, Math.floor(base * ratio * 10) / 10);
+        title.style.fontSize = size + "px";
+        let guard = 0;
+        while (title.scrollWidth > width + 0.5 && size > min && guard++ < 16) {
+          size = Math.max(min, Math.floor((size - 0.25) * 10) / 10);
+          title.style.fontSize = size + "px";
+        }
+      }
+      const truncated = title.scrollWidth > width + 0.5;
+      if (truncated) title.setAttribute("title", title.textContent || "");
+      else title.removeAttribute("title");
+    });
+  }
+  window.ReaderToolbar = Object.freeze({render, fitTitles});
 })();

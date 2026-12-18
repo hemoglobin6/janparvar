@@ -8526,3 +8526,20 @@ body:has(#linguisticOutput:not([hidden])) .site-footer{display:none}
     border-radius:16px!important;
   }
 }
+
+/* Phase 182 — default Naskh bookish reading font and single-line poem titles. */
+#app .reader-poem-title h2,
+#app .source-edition-page .reader-poem-title h2,
+.source-edition-page .reader-poem-title h2{
+  min-width:0;
+  max-width:100%;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  overflow-wrap:normal;
+  word-break:normal;
+}
+#app .source-edition-page .source-edition-text,
+.source-edition-page .source-edition-text{
+  font-family:"Noto Naskh Arabic","Vazirmatn",serif!important;
+}
