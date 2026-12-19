@@ -92,9 +92,10 @@
         escapeHTML(href)+'" title="'+escapeHTML(text(node.title))+'">'+
         '<span>'+escapeHTML(text(node.title)||"اثر")+'</span></a>';
     }).join("");
+    const poetLabel = window.JanparvarPoetDisplay?.of?.({slug:poet?.slug,name:poet?.name}) || text(poet?.name);
     return '<nav class="reader-works-mobile-rail" aria-label="کتاب‌ها و آثار شاعر">'+mobileLinks+'</nav>'+
-      '<aside class="reader-works-sidebar" aria-label="فهرست همهٔ آثار '+escapeHTML(poet?.name||"شاعر")+'">'+
-      '<div class="reader-works-sidebar-head"><strong>همهٔ آثار شاعر</strong><small>'+escapeHTML(poet?.name||"")+'</small></div>'+
+      '<aside class="reader-works-sidebar" aria-label="فهرست همهٔ آثار '+escapeHTML(poetLabel||"شاعر")+'">'+
+      '<div class="reader-works-sidebar-head"><strong>همهٔ آثار شاعر</strong><small>'+escapeHTML(poetLabel)+'</small></div>'+
       '<label class="reader-works-search-label" for="readerWorksSearch">جستجو در فهرست</label>'+
       '<input id="readerWorksSearch" class="reader-works-search" type="search" autocomplete="off" placeholder="عنوان، شماره یا وزن اثر…"/>'+
       '<div class="reader-works-search-results" hidden></div>'+
@@ -293,8 +294,9 @@
 
     const contemporaryTitle = makeTitle(text(data.contemporariesNote), rowLabel);
     const contemporaryChips = contemporaries.map(item => {
-      const label = text(item?.name || item);
-      if (!label) return "";
+      const rawLabel = text(item?.name || item);
+      if (!rawLabel) return "";
+      const label = text(window.JanparvarPoetDisplay?.forSlug?.(item?.poetSlug || "", rawLabel) || rawLabel);
       return item?.poetSlug
         ? '<a class="poet-profile-tag is-contemporary is-link" href="#/poet/' +
             encodeURIComponent(item.poetSlug) + '" title="' + escapeHTML(contemporaryTitle) + '">' +
@@ -311,14 +313,19 @@
     const app = document.getElementById("app");
     const poet = profile?.poet || {};
     const slug = text(profile?.slug || poet.slug);
-    const name = text(profile?.name || poet.name);
+    const requestedName = text(profile?.name || poet.name);
+    const name = text(window.JanparvarPoetDisplay?.of?.({slug, name:requestedName}) || requestedName);
     if (!app || !slug || !name) {
       if (app) app.innerHTML = '<section class="error-card"><h2>پروندهٔ شاعر آماده نیست</h2><p>نام یا شناسهٔ شاعر در دادهٔ پروفایل ثبت نشده است.</p><a class="btn-secondary" href="#/browse">بازگشت به شاعران</a></section>';
       return;
     }
 
     const nickname = text(profile?.nickname !== undefined ? profile.nickname : poet.nickname);
-    const distinctNickname = nickname && nickname !== name ? nickname : "";
+    const customPoetName = Boolean(window.JanparvarPoetDisplay?.hasCustom?.({slug, name:requestedName || poet.name}));
+    const distinctNickname = nickname && !customPoetName && nickname !== name ? nickname : "";
+    const monogramSource = customPoetName
+      ? name
+      : (nickname || name);
     const centuryLabel = text(profile?.centuryLabel) || "دورهٔ زیست نامشخص";
     const facts = (Array.isArray(profile?.lifeFacts) ? profile.lifeFacts : [])
       .map(fact => Array.isArray(fact)
@@ -347,7 +354,7 @@
         <div class="breadcrumbs"><a href="#/">خانه</a><span>›</span><a href="#/browse">شاعران</a><span>›</span><span class="poet-name-crumb">${escapeHTML(name)}</span></div>
         <div class="profile-head">
           <div class="profile-ident">
-            <span class="profile-monogram" aria-hidden="true">${escapeHTML(Array.from(nickname || name)[0] || "ش")}</span>
+            <span class="profile-monogram" aria-hidden="true">${escapeHTML(Array.from(monogramSource)[0] || "ش")}</span>
             <div><div class="profile-eyebrow">${escapeHTML(centuryLabel)}</div><h1 class="profile-title">${escapeHTML(name)}</h1>${distinctNickname ? `<p class="profile-subtitle">تخلّص: ${escapeHTML(distinctNickname)}</p>` : ""}</div>
           </div>
           <div class="profile-actions"><a class="btn-secondary" href="#/browse">بازگشت به شاعران</a></div>

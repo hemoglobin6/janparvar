@@ -5,6 +5,7 @@
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   })[ch]);
   const fa = value => Number(value || 0).toLocaleString("fa-IR");
+  const displayPoetName = poet => window.JanparvarPoetDisplay?.forSlug?.(poet?.slug, poet?.name) || String(poet?.name || "");
   const groupFormLabels = {
     qasida:"قصیده",
     mukhammas:"مخمّس",
@@ -156,7 +157,7 @@
       readerToolbar() +
       '<article id="sourceEditionPage" class="reader-page source-edition-page" data-reading-theme="paper">' +
       '<header class="reader-poem-title"><span>۞</span><h2>' + esc(record.title || group.title) +
-      '</h2><p>' + esc(data.index.book?.title || "تاج‌الدواوین") + ' · <span class="poet-name-inline">' + esc(poet.name) + '</span></p></header>' +
+      '</h2><p>' + esc(data.index.book?.title || "تاج‌الدواوین") + ' · <span class="poet-name-inline">' + esc(displayPoetName(poet)) + '</span></p></header>' +
       '<div class="reader-poem-body source-edition-text">' + renderSourcePoetry(record.text) + '</div>' +
       '</article>' +
       '<nav class="reader-prev-next source-edition-neighbors" aria-label="پیمایش شعرها">' +
@@ -224,11 +225,11 @@
     document.getElementById("app").innerHTML =
       '<section class="profile-hero source-edition-hero">' +
       '<div class="breadcrumbs"><a href="#/">خانه</a><span>›</span><a href="#/browse">شاعران</a><span>›</span><span class="poet-name-crumb">' +
-      esc(poet.name) + '</span></div>' +
+      esc(displayPoetName(poet)) + '</span></div>' +
       '<div class="profile-head"><div class="profile-ident">' +
       '<span class="profile-monogram" aria-hidden="true">ص</span><div>' +
       '<div class="profile-eyebrow">قرن دوازدهم و سیزدهم هجری قمری · بازگشت ادبی</div>' +
-      '<h1 class="profile-title">' + esc(poet.name) + '</h1>' +
+      '<h1 class="profile-title">' + esc(displayPoetName(poet)) + '</h1>' +
       '<p class="profile-subtitle">' + esc(index.book?.title || "تاج‌الدواوین") + '</p></div></div>' +
       '<div class="profile-actions"><a class="btn-secondary" href="#/browse">بازگشت به شاعران</a></div></div>' +
       '<div class="profile-facts">' + profileFacts + '</div></section>' +

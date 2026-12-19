@@ -35,6 +35,20 @@ const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
   "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
 }[ch]));
 
+function displayPoetName(value, fallback) {
+  const api = window.JanparvarPoetDisplay;
+  if (api) {
+    if (typeof value === "string" && fallback !== undefined) return api.forSlug(value, fallback);
+    return api.of(value);
+  }
+  if (value && typeof value === "object") return String(value.name || fallback || "");
+  return String(fallback ?? value ?? "");
+}
+
+function hasCustomPoetName(value) {
+  return Boolean(window.JanparvarPoetDisplay?.hasCustom?.(value));
+}
+
 function norm(value) {
   return String(value ?? "")
     .toLowerCase()
@@ -195,6 +209,7 @@ async function renderGlobalMetadataResults(query) {
 
     const allPoets = cataloguePeople().filter(poet =>
       norm(poet.name).includes(needle) ||
+      norm(displayPoetName(poet)).includes(needle) ||
       norm(poet.nickname).includes(needle) ||
       (Array.isArray(poet.aliases) && poet.aliases.some(alias => norm(alias).includes(needle)))
     );
@@ -202,6 +217,7 @@ async function renderGlobalMetadataResults(query) {
       norm(item.title).includes(needle) ||
       norm(item.fullTitle).includes(needle) ||
       norm(item.poetName).includes(needle) ||
+      norm(displayPoetName(item.poetSlug, item.poetName)).includes(needle) ||
       norm((item.categoryPath || []).join(" ")).includes(needle)
     );
     const poetMatches = allPoets.slice(0, 4);
@@ -216,7 +232,7 @@ async function renderGlobalMetadataResults(query) {
       return `
       <a class="global-meta-result is-poet" href="${target}${encodeURIComponent(poet.slug)}">
         <span class="global-meta-kind">\u0634\u0627\u0639\u0631</span>
-        <span class="global-meta-main"><strong>${escapeHTML(poet.name)}</strong>
+        <span class="global-meta-main"><strong>${escapeHTML(displayPoetName(poet))}</strong>
           <small>${escapeHTML(centuryName(poet.birthCenturyHijri))} ${summary}</small></span>
         <span class="global-meta-arrow" aria-hidden="true">\u2190</span>
       </a>`;
@@ -225,7 +241,7 @@ async function renderGlobalMetadataResults(query) {
       <a class="global-meta-result" href="#/read/${encodeURIComponent(item.poetSlug)}/${Number(item.id)}">
         <span class="global-meta-kind work">اثر</span>
         <span class="global-meta-main"><strong>${escapeHTML(item.fullTitle || item.title)}</strong>
-          <small>${escapeHTML(item.poetName)} · ${escapeHTML((item.categoryPath || []).join(" / "))}</small></span>
+          <small>${escapeHTML(displayPoetName(item.poetSlug, item.poetName))} · ${escapeHTML((item.categoryPath || []).join(" / "))}</small></span>
         <span class="global-meta-arrow" aria-hidden="true">←</span>
       </a>`).join("");
     const shownCount = poetMatches.length + workMatches.length;
@@ -357,8 +373,9 @@ function centuryGroups() {
 
 function renderPoetCard(poet, showCentury = true, showMonogram = true) {
   const place = poet.birthPlace || "\u0632\u0627\u062f\u06af\u0627\u0647 \u062f\u0631 \u0645\u0646\u0628\u0639 \u062b\u0628\u062a \u0646\u0634\u062f\u0647";
+  const displayName = displayPoetName(poet);
   const nickname = String(poet.nickname || "").trim();
-  const showNickname = nickname && norm(nickname) !== norm(poet.name);
+  const showNickname = nickname && !hasCustomPoetName(poet) && norm(nickname) !== norm(displayName);
   const profileHref = "#/poet/" + encodeURIComponent(poet.slug);
   const poemCount = Number(poet.counts?.poemCount || 0);
   const pageCount = Number(poet.counts?.pageCount || 0);
@@ -371,10 +388,10 @@ function renderPoetCard(poet, showCentury = true, showMonogram = true) {
   return `
     <a class="poet-card" href="${profileHref}">
       <div class="poet-card-top">
-        ${showMonogram ? '<span class="poet-monogram" aria-hidden="true">' + escapeHTML(firstLetter(poet.nickname || poet.name)) + '</span>' : ""}
+        ${showMonogram ? '<span class="poet-monogram" aria-hidden="true">' + escapeHTML(firstLetter(displayName || nickname)) + '</span>' : ""}
         ${showCentury ? `<span class="poet-century">${escapeHTML(poet.birthCenturyHijri ? centuryName(poet.birthCenturyHijri) : "قرن نامشخص")}</span>` : ""}
       </div>
-      <h3 class="poet-name">${escapeHTML(poet.name)}</h3>
+      <h3 class="poet-name">${escapeHTML(displayName)}</h3>
       ${showNickname ? `<div class="poet-nickname">${escapeHTML(nickname)}</div>` : ""}
       <div class="poet-dates">${escapeHTML(poetRange(poet))}</div>
       <div class="poet-place">زادگاه: ${escapeHTML(place)}</div>
@@ -395,7 +412,7 @@ function poetInitial(name) {
 function renderPoetAlphabet() {
   const base = cataloguePeople().filter(poet => activeCentury === null || poet.birthCenturyHijri === activeCentury);
   const counts = new Map();
-  base.forEach(poet => { const letter = poetInitial(poet.name); counts.set(letter, (counts.get(letter) || 0) + 1); });
+  base.forEach(poet => { const letter = poetInitial(displayPoetName(poet)); counts.set(letter, (counts.get(letter) || 0) + 1); });
   const letters = poetAlphabet.filter(letter => counts.has(letter));
   return '<button type="button" class="poet-letter-button' + (!activePoetLetter ? ' is-selected' : '') + '" data-poet-letter="" aria-pressed="' + String(!activePoetLetter) + '">\u0647\u0645\u0647 <small>' + numberFa(base.length) + '</small></button>' +
     letters.map(letter => '<button type="button" class="poet-letter-button' + (activePoetLetter === letter ? ' is-selected' : '') + '" data-poet-letter="' + letter + '" aria-pressed="' + String(activePoetLetter === letter) + '" aria-label="' + letter + '\u060c ' + numberFa(counts.get(letter)) + ' \u0634\u0627\u0639\u0631">' + letter + '<small>' + numberFa(counts.get(letter)) + '</small></button>').join("");
@@ -403,9 +420,9 @@ function renderPoetAlphabet() {
 function visiblePoets() {
   return cataloguePeople().filter(poet => {
     const centuryMatch = activeCentury === null || poet.birthCenturyHijri === activeCentury;
-    const letterMatch = activePoetLetter === null || poetInitial(poet.name) === activePoetLetter;
+    const letterMatch = activePoetLetter === null || poetInitial(displayPoetName(poet)) === activePoetLetter;
     return centuryMatch && letterMatch;
-  }).sort((a, b) => activePoetLetter ? a.name.localeCompare(b.name, "fa") : 0);
+  }).sort((a, b) => activePoetLetter ? displayPoetName(a).localeCompare(displayPoetName(b), "fa") : 0);
 }
 
 function renderPoetGrid(poets) {
@@ -644,7 +661,7 @@ function renderCanonicalPerson(library, person) {
   app.innerHTML = '<section class="resources-page library-page" aria-labelledby="canonicalPersonTitle">' +
     '<header class="resources-hero library-hero">' +
       '<span class="resources-eyebrow">کتابخانه</span>' +
-      '<h1 id="canonicalPersonTitle">' + escapeHTML(person.name) + '</h1>' +
+      '<h1 id="canonicalPersonTitle">' + escapeHTML(displayPoetName(person)) + '</h1>' +
       (aliases.length ? '<p class="library-aliases">نام‌های دیگر: ' + aliases.map(escapeHTML).join("، ") + '</p>' : '') +
       '<p>' + escapeHTML(person.biography || person.fullName || "زندگی‌نامه در کتابخانه موجود نیست.") + '</p>' +
       '<div class="resources-meta"><span>' + numberFa(person.workCount || person.works?.length || 0) + ' اثر</span>' +
@@ -663,15 +680,6 @@ function renderCanonicalPerson(library, person) {
     '</section></section>';
   window.scrollTo(0,0);
 }
-
-const libraryPersonDisplayNames = Object.freeze({
-  ferdousi: "فردوسی",
-  moulavi: "مولانا",
-  khayyam: "عمر خیام",
-  osmani: "ابوعلی عثمانی",
-  iranshan: "ایرانشان",
-  eshraghb: "اشراق بیرجندی"
-});
 
 async function renderCanonicalLibrary(personSlug = null) {
   const expectedHash = personSlug
@@ -694,7 +702,7 @@ async function renderCanonicalLibrary(personSlug = null) {
   const people = [...(library.people || [])].sort((a, b) =>
     String(a.name || "").localeCompare(String(b.name || ""), "fa"));
   const cards = people.map(person => {
-    const displayName = libraryPersonDisplayNames[person.slug] || person.name;
+    const displayName = displayPoetName(person);
     const search = [
       person.name, person.nickname, person.fullName, displayName, person.slug,
       ...(person.aliases || [])
@@ -704,7 +712,7 @@ async function renderCanonicalLibrary(personSlug = null) {
     return '<a class="library-person-card" href="#/person/' + encodeURIComponent(person.slug) + '"' +
       ' data-library-person data-search="' + escapeHTML(norm(search)) + '">' +
       '<strong>' + escapeHTML(displayName) + '</strong>' +
-      (person.nickname && !libraryPersonDisplayNames[person.slug] && norm(person.nickname) !== norm(displayName)
+      (person.nickname && !hasCustomPoetName(person) && norm(person.nickname) !== norm(displayName)
         ? '<small>' + escapeHTML(person.nickname) + '</small>' : '') +
       '<span class="library-person-stats">' + numberFa(workCount) + ' اثر' +
         (poemCount ? ' · ' + numberFa(poemCount) + ' شعر' : '') + '</span>' +
@@ -767,7 +775,7 @@ async function renderPoet(slug) {
     });
   }
   const nickname = String(poet.nickname || "").trim();
-  const distinctNickname = nickname && norm(nickname) !== norm(poet.name) ? nickname : "";
+  const distinctNickname = nickname && !hasCustomPoetName(poet) && norm(nickname) !== norm(poet.name) ? nickname : "";
   const lifeFacts = [
     ["تاریخ تولد", poet.birthDateDisplay || poet.birthDateSolar || (poet.birthYearSolar ? numberFa(poet.birthYearSolar) + " خورشیدی" : "")],
     ["سال تولد قمری", poet.birthYearHijri ? (poet.birthDateValidFlag === true ? "" : "حدود ") + hijriYear(poet.birthYearHijri) : ""],
@@ -810,7 +818,7 @@ async function renderPoet(slug) {
     });
   window.PoetProfile?.render({
     poet,
-    name: poet.name,
+    name: displayPoetName(poet),
     nickname: distinctNickname,
     centuryLabel: poet.birthCenturyHijri ? centuryName(poet.birthCenturyHijri) : "دورهٔ زیست نامشخص",
     biography: poet.biography,

@@ -31,6 +31,8 @@
   const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
     "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
   }[ch]));
+  const displayPoetName = (slug, name) =>
+    window.JanparvarPoetDisplay?.forSlug?.(slug, name) || name || slug || "";
   const scrollBelowTopbar = (element,behavior = "smooth") => {
     if (!element) return;
     const topbarHeight = document.querySelector(".topbar")?.getBoundingClientRect().height || 0;
@@ -917,7 +919,7 @@
           sourceId,
           unitId,
           poetSlug:source.slug,
-          poetName:source.name,
+          poetName:displayPoetName(source.slug, source.name),
           readerMode:source.readerMode||"poems",
           score:inverseFrequency*saturatedFrequency,
           matchedGroupCount:1,
@@ -1291,7 +1293,7 @@
           sourceId,
           unitId,
           poetSlug:source.slug,
-          poetName:source.name,
+          poetName:displayPoetName(source.slug, source.name),
           readerMode:source.readerMode||"poems",
           score,
           matchedGroupCount:features.matchedGroupCount,
@@ -1523,7 +1525,7 @@
       const unitType = canonicalUnitKind(hit.unitType) || hit.unitType || "other";
       return {
         poetSlug:String(hit.poetSlug || ""),
-        poetName:String(hit.poetName || ""),
+        poetName:displayPoetName(hit.poetSlug, String(hit.poetName || "")),
         recordType:String(hit.recordType || ""),
         readerMode:String(hit.readerMode || "poems"),
         poemId:Number(hit.poemId || 0),
@@ -1695,7 +1697,7 @@
     }
     const selected = selectedValues(key);
     for (const value of selected) if (!counts.has(value)) counts.set(value,0);
-    const poetNames = new Map(facetManifest.poets.map(poet => [poet.slug,poet.name]));
+    const poetNames = new Map(facetManifest.poets.map(poet => [poet.slug, displayPoetName(poet.slug, poet.name)]));
     const values = [...counts.entries()].map(([value,count]) => {
       let label = value;
       if (key === "style" && value === UNASSIGNED_STYLE_FILTER) label = "سبک تعیین‌نشده / نیازمند بررسی";
@@ -1705,7 +1707,8 @@
       if (key === "century") label = "\u0642\u0631\u0646 " + fa(value) + " \u0647\u0640 \u0642";
       const poet = key === "poet" ? facetManifest.poets.find(item => item.slug === value) : null;
       const countSuffix = poet?.pageCount ? "\u0020\u0635\u0641\u062d\u0647" : poet?.poemCount ? "\u0020\u0634\u0639\u0631" : "";
-      return {value,label,count,countSuffix,disabled:count===0 && !selected.includes(value)};
+      const searchText = key === "poet" && poet ? label + " " + String(poet.name || "") : label;
+      return {value,label,searchText,count,countSuffix,disabled:count===0 && !selected.includes(value)};
     });
     if (key === "style") {
       const poetsBySlug = new Map(facetManifest.poets.map(poet => [poet.slug,poet]));
@@ -1818,7 +1821,8 @@
     const options = facetOptionsFor(key);
     const search = document.querySelector('[data-picker-search="' + key + '"]');
     const query = normalize(search?.value || "").trim();
-    let visible = query ? options.filter(option => normalize(option.label).includes(query)) : options;
+    const optionMatches = option => normalize(option.searchText || option.label).includes(query);
+    let visible = query ? options.filter(optionMatches) : options;
     let limitNote = "";
     if (key === "category" && visible.length > 120) {
       const selectedOptions = visible.filter(option => selected.includes(option.value));
@@ -1830,7 +1834,7 @@
         return true;
       });
       limitNote = '<p class="research-picker-limit-note">' + "\u0646\u0645\u0627\u06cc\u0634 " + fa(visible.length) + " \u06af\u0632\u06cc\u0646\u0647 \u0627\u0632 " +
-        fa(query ? options.filter(option => normalize(option.label).includes(query)).length : options.length) +
+        fa(query ? options.filter(optionMatches).length : options.length) +
         " \u0645\u0648\u0631\u062f\u061b \u0628\u0631\u0627\u06cc \u06cc\u0627\u0641\u062a\u0646 \u0645\u0648\u0631\u062f\u0647\u0627\u06cc \u062f\u06cc\u06af\u0631\u060c \u062c\u0633\u062a\u062c\u0648 \u06a9\u0646\u06cc\u062f." + '</p>';
     }
     host.innerHTML = (visible.length ? visible.map(option =>
@@ -1859,10 +1863,10 @@
     if (!select || !facetManifest) return;
     const previous = analyticsSelectedPoetSlug || select.value || "";
     const poets = [...facetManifest.poets].sort((a,b) =>
-      String(a.name || a.slug).localeCompare(String(b.name || b.slug),"fa")
+      String(displayPoetName(a.slug, a.name) || a.slug).localeCompare(String(displayPoetName(b.slug, b.name) || b.slug),"fa")
     );
     select.innerHTML = '<option value="">کل پیکره</option>' + poets.map(poet =>
-      '<option value="' + esc(poet.slug) + '">' + esc(poet.name || poet.slug) + '</option>'
+      '<option value="' + esc(poet.slug) + '">' + esc(displayPoetName(poet.slug, poet.name) || poet.slug) + '</option>'
     ).join("");
     analyticsSelectedPoetSlug = poets.some(poet => poet.slug === previous) ? previous : "";
     select.value = analyticsSelectedPoetSlug;
@@ -3811,7 +3815,7 @@
           ? "pages" : "poems");
       result.push({
         poetSlug:shard.poet.slug,
-        poetName:shard.poet.name,
+        poetName:displayPoetName(shard.poet.slug, shard.poet.name),
         readerMode,
         poemId:poem[0],
         readerPoemId:Number(poem[10]),
@@ -3913,7 +3917,7 @@
           return;
         }
         sourceRows = mode === "raw" ? poetData.raw : poetData.content;
-        poetName = poetData.name || selectedPoetSlug;
+        poetName = displayPoetName(selectedPoetSlug, poetData.name || selectedPoetSlug);
         title = mode === "raw"
           ? "۴۰ واژهٔ پرتکرار «" + poetName + "»"
           : "۴۰ واژهٔ محتوایی پرتکرار «" + poetName + "»";
@@ -4076,7 +4080,7 @@
         return;
       }
       const manifest = await loadManifest();
-      const names = new Map(manifest.poets.map(item => [item.slug,item.name]));
+      const names = new Map(manifest.poets.map(item => [item.slug, displayPoetName(item.slug, item.name)]));
       const selectedPoetRow = selectedPoetSlug
         ? allPoetRows.find(row => String(row[0]) === selectedPoetSlug) || null
         : null;
@@ -5000,7 +5004,7 @@
           const poem = pack.poems.find(item => Number(item.id) === Number(button.dataset.poemId));
           if (!poem) throw new Error("متن کامل این شعر در بستهٔ خوانش پیدا نشد.");
           const body = fullPoemPlainText(poem);
-          text = [pack.poetName, body].filter(Boolean).join("\n\n");
+          text = [displayPoetName(button.dataset.poetSlug, pack.poetName), body].filter(Boolean).join("\n\n");
         }
         await writeClipboardText(text);
         button.innerHTML = copiedIconMarkup;
@@ -5263,7 +5267,7 @@
       return '<article class="research-result-card' + (grouped ? ' has-grouped-poem-matches' : '') +
         (isReturnTarget ? ' is-return-target' : '') + '"' + (isReturnTarget ? ' data-return-target="true"' : '') + '>' +
         '<div class="research-result-meta">' +
-          '<span class="research-result-poet">' + esc(row.poetName) + '</span>' +
+          '<span class="research-result-poet">' + esc(displayPoetName(row.poetSlug, row.poetName)) + '</span>' +
           (row.categoryPath ? '<span class="research-result-source">' + esc(row.categoryPath) + '</span>' : '') +
           '<span>' + esc(formLabel(row.format)) + '</span>' +
           (row.metre ? '<span class="research-result-metre">' + esc(row.metre) + '</span>' : '') +

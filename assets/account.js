@@ -9,6 +9,8 @@
   const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[ch]));
+  const displayPoetName = (slug, name) =>
+    window.JanparvarPoetDisplay?.forSlug?.(slug, name) || name || slug || "";
 
   function apiErrorMessage(data, fallback) {
     if (typeof data?.detail === "string") return data.detail;
@@ -324,7 +326,7 @@
     const notesHtml = notes.map(note => {
       const target = note.target || {};
       return `<article class="account-library-row account-note-row">
-        <div><strong>${escapeHTML(target.poem_title || "اثر")}</strong><small>${escapeHTML(target.poet_name || target.poet_slug || "")} · یادداشت خصوصی: ${escapeHTML(note.content)}</small></div>
+        <div><strong>${escapeHTML(target.poem_title || "اثر")}</strong><small>${escapeHTML(displayPoetName(target.poet_slug, target.poet_name))} · یادداشت خصوصی: ${escapeHTML(note.content)}</small></div>
         <a href="${personalTargetLink(target)}">بازکردن</a>
         <button type="button" data-library-delete="note" data-id="${escapeHTML(note.id)}" aria-label="حذف یادداشت">×</button>
       </article>`;
@@ -332,7 +334,7 @@
     const labelsHtml = labels.map(item => {
       const target = item.target || {};
       return `<article class="account-library-row">
-        <div><strong>${escapeHTML(item.label)}</strong><small>${escapeHTML(target.poem_title || "اثر")} · ${escapeHTML(target.poet_name || "")}</small></div>
+        <div><strong>${escapeHTML(item.label)}</strong><small>${escapeHTML(target.poem_title || "اثر")} · ${escapeHTML(displayPoetName(target.poet_slug, target.poet_name))}</small></div>
         <a href="${personalTargetLink(target)}">بازکردن</a>
         <button type="button" data-library-delete="label" data-id="${escapeHTML(item.id)}" aria-label="حذف برچسب">×</button>
       </article>`;
@@ -344,7 +346,7 @@
         return `<li class="account-collection-item">
           <div class="account-collection-item-main">
             <a href="${escapeHTML(personalTargetLink(target))}">${escapeHTML(target.poem_title || "اثر")}</a>
-            <small>${escapeHTML(target.poet_name || "")}</small>
+            <small>${escapeHTML(displayPoetName(target.poet_slug, target.poet_name))}</small>
           </div>
           <button type="button" class="account-collection-item-remove" data-collection-item-delete data-collection-id="${collectionId}" data-id="${escapeHTML(item.id)}" aria-label="حذف این مورد از مجموعه">×</button>
         </li>`;
@@ -414,7 +416,7 @@
       return `<article class="account-moderation-row">
         <div class="account-moderation-row-copy">
           <strong>${escapeHTML(target.poem_title || "شعر")}</strong>
-          <small>${escapeHTML(target.poet_name || target.poet_slug || "")} · ${new Date(item.created_at).toLocaleString("fa-IR")}</small>
+          <small>${escapeHTML(displayPoetName(target.poet_slug, target.poet_name))} · ${new Date(item.created_at).toLocaleString("fa-IR")}</small>
           <p>${escapeHTML(item.content)}</p>
           ${item.moderation_flags ? `<small class="account-moderation-flags">نیازمند توجه: ${escapeHTML(item.moderation_flags)}</small>` : ""}
         </div>

@@ -56,7 +56,9 @@
       const href=localHref||externalHref;
       if(!href)return "";
       const external=!localHref;
-      const poetName=poet.nickname||poet.name||"\u0634\u0627\u0639\u0631 \u0646\u0627\u0645\u0634\u062e\u0635";
+      const poetDisplay=window.JanparvarPoetDisplay;
+      const customPoetName=poetDisplay?.hasCustom?.({slug,name:poet.name})?poetDisplay.of({slug,name:poet.name}):"";
+      const poetName=customPoetName||poet.nickname||poet.name||"\u0634\u0627\u0639\u0631 \u0646\u0627\u0645\u0634\u062e\u0635";
       const title=item.title||item.fullTitle||"\u0634\u0639\u0631 \u0628\u06cc\u200c\u0639\u0646\u0648\u0627\u0646";
       const section=item.sectionIndex!==null&&item.sectionIndex!==undefined&&Number(item.sectionIndex)>0
         ? " ? \u0628\u062e\u0634 "+fa(Number(item.sectionIndex)+1) : "";

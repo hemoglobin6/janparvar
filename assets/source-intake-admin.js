@@ -5,6 +5,8 @@
     "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
   })[char]);
   const faNumber = value => String(value ?? 0).replace(/\d/g, digit => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
+  const displayPoetName = (slug, name) =>
+    window.JanparvarPoetDisplay?.forSlug?.(slug, name) || String(name || slug || "");
   const formatBytes = value => {
     const n = Number(value || 0);
     return n >= 1024 * 1024 ? (n / (1024 * 1024)).toFixed(1) + " MB" :
@@ -33,11 +35,11 @@
       title:work.title, editions:work.editions || []
     })));
     const personOptions = people.map(person =>
-      '<option value="' + escapeHtml(person.slug) + '">' + escapeHtml(person.name) + '</option>'
+      '<option value="' + escapeHtml(person.slug) + '">' + escapeHtml(displayPoetName(person.slug, person.name)) + '</option>'
     ).join("");
     const workOptions = workRows.map(work =>
       '<option value="' + escapeHtml(work.slug) + '">' +
-      escapeHtml(work.personName + " · " + work.title) + '</option>'
+      escapeHtml(displayPoetName(work.personSlug, work.personName) + " · " + work.title) + '</option>'
     ).join("");
 
     app.innerHTML = [
@@ -257,7 +259,7 @@
           const deletable = !promoted;
           return '<article class="resource-card source-intake-item">' +
             '<div class="resource-card-top"><span class="resource-tag ' + intakeStatusClass(item) + '">' + escapeHtml(intakeStatusLabel(item)) + '</span><code>' + escapeHtml(item.intakeId) + '</code></div>' +
-            '<h3>' + escapeHtml(person.name || person.slug || "شخص نامشخص") + '</h3>' +
+            '<h3>' + escapeHtml(displayPoetName(person.slug, person.name) || "شخص نامشخص") + '</h3>' +
             '<p>' + escapeHtml(work.title || work.slug || "") + ' · ' + escapeHtml(edition.bookTitle || edition.slug || "") + '</p>' +
             '<div class="resource-facts"><span>' + faNumber(source.inputFileSizeBytes || 0) + ' B</span><span>' + escapeHtml(source.inputFileName || "") + '</span><span>' + escapeHtml(date) + '</span></div>' +
             '<p class="resource-footnote">حقوق: ' + escapeHtml(rights.rightsStatus || "نامشخص") + ' · انتشار: ' + escapeHtml(intakeStatusLabel(item)) + '</p>' +

@@ -8,6 +8,8 @@
  const cat=()=>window.__edabiyatCatalogue;
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const fa=v=>Number(v||0).toLocaleString("fa-IR");
+ const displayPoetName=poet=>window.JanparvarPoetDisplay?.of?.(poet)||String(poet?.name||"");
+ const shortPoetName=poet=>window.JanparvarPoetDisplay?.hasCustom?.(poet)?displayPoetName(poet):String(poet?.nickname||poet?.name||"");
  function readerHighlightTerms(query){
   const normalized=String(query||"").normalize("NFKC")
    .replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/ـ/g,"")
@@ -193,9 +195,9 @@
       '<div class="empty-detail">در این دسته اثری ثبت نشده است.</div>')+pager+'</section>'
     : node.children?.length ? "" : '<section class="reader-list-section"><div class="empty-detail">در این دسته اثری ثبت نشده است.</div></section>';
    app.innerHTML='<section class="reader-heading"><div class="breadcrumbs"><a href="#/">خانه</a><span>›</span>'+
-    '<a class="poet-name-link" href="#/poet/'+slug+'">'+esc(poet.nickname||poet.name)+'</a><span>›</span>'+crumbs+
+    '<a class="poet-name-link" href="#/poet/'+slug+'">'+esc(shortPoetName(poet))+'</a><span>›</span>'+crumbs+
     '</div><div class="reader-heading-line"><div><span class="section-kicker">فهرست آثار</span><h1>'+esc(node.title)+
-    '</h1><p><span class="poet-name-inline">'+esc(poet.name)+'</span> · '+fa(node.totalPoems)+' اثر</p></div><a class="btn-secondary" href="#/poet/'+slug+
+    '</h1><p><span class="poet-name-inline">'+esc(displayPoetName(poet))+'</span> · '+fa(node.totalPoems)+' اثر</p></div><a class="btn-secondary" href="#/poet/'+slug+
     '">پروندهٔ شاعر</a></div></section>'+
     (children?'<section class="reader-category-grid">'+children+'</section>':"")+listSection;
    const workSearchBox=app.querySelector(".reader-list-head .reader-work-search"),workBreadcrumb=app.querySelector(".reader-heading .breadcrumbs");
@@ -316,10 +318,10 @@
    const s=settings(),key=slug+":"+p.id,saved=marks().includes(key),name=loc?.node?.title||"دستهٔ نامشخص",link=p.categoryId?"#/work/"+slug+"/"+p.categoryId:"#/poet/"+slug,fmt=(p.sections||[]).find(x=>x.format)?.format;
    const readerCrumbPath=(loc?.path||[]).filter((n,i)=>!(i===0&&(normalizeWorkSearch(n.title)===normalizeWorkSearch(poet.name)||normalizeWorkSearch(n.title)===normalizeWorkSearch(poet.nickname))));
    const crumbs=readerCrumbPath.map((n,i)=>i===readerCrumbPath.length-1?`<span>${esc(n.title)}</span>`:`<a href="#/work/${slug}/${n.id}">${esc(n.title)}</a>`).join("<span>›</span>");
-   app.innerHTML=`<section class="reader-heading"><div class="reader-heading-top"><div class="breadcrumbs"><a href="#/">خانه</a><span>›</span><a class="poet-name-link" href="#/poet/${slug}">${esc(poet.nickname||poet.name)}</a><span>›</span>${crumbs}</div><div class="reader-heading-actions">${search?.fromResearch?'<a class="btn-secondary reader-return-research" href="#/research?restore=1">بازگشت به نتایج پژوهش</a>':""}<a class="btn-secondary" href="${link}">فهرست همین دسته</a></div></div></section>
+   app.innerHTML=`<section class="reader-heading"><div class="reader-heading-top"><div class="breadcrumbs"><a href="#/">خانه</a><span>›</span><a class="poet-name-link" href="#/poet/${slug}">${esc(shortPoetName(poet))}</a><span>›</span>${crumbs}</div><div class="reader-heading-actions">${search?.fromResearch?'<a class="btn-secondary reader-return-research" href="#/research?restore=1">بازگشت به نتایج پژوهش</a>':""}<a class="btn-secondary" href="${link}">فهرست همین دسته</a></div></div></section>
    <div class="reader-workspace"><div class="reader-workspace-navigation">${window.ReaderWorksNavigation.render({poet,categories:poet.categories,items:d.poems,currentId:p.id,hrefForItem:item=>"#/read/"+encodeURIComponent(slug)+"/"+item.id})}</div><div class="reader-workspace-main">
-   ${window.ReaderToolbar.render({prefs:s, bookmarkKey:key, searchScope:poet.name, prevHref:prev?"#/read/"+encodeURIComponent(slug)+"/"+prev.id:"", nextHref:next?"#/read/"+encodeURIComponent(slug)+"/"+next.id:""})}
-   <article id="readerPage" class="reader-page" data-reading-theme="${s.theme}" data-reader-width="${s.width}" data-reader-font="${s.fontFamily}" style="--reader-font-size:${s.font}px;--reader-line-height:${s.line}"><header class="reader-poem-title"><span>۞</span><h2>${esc(p.title||"بی‌عنوان")}</h2>${similarEligible?'<div class="reader-poetry-tools" aria-label="\u0634\u0639\u0631\u0647\u0627\u06cc \u0645\u0634\u0627\u0628\u0647"><button type="button" class="btn-secondary" data-poetry-tool="similar" data-poet-slug="'+esc(slug)+'" data-poem-id="'+p.id+'">\u0634\u0639\u0631\u0647\u0627\u06cc \u0645\u0634\u0627\u0628\u0647</button></div>':""}</header><div class="reader-poem-meta">${p.metre?`<span><small>وزن</small><b>${esc(p.metre)}</b></span>`:""}${!(p.verses||[]).some(v=>v.position==="Paragraph")&&p.rhyme?`<span><small>قافیه</small><b>${esc(p.rhyme)}</b></span>`:""}</div><div id="readerPoetryToolsResults" class="reader-poetry-tools-results" aria-live="polite" hidden></div><div class="reader-print-author">${esc(poet.name)}</div><div class="reader-poem-body">${poemBody(p,highlightTerms,poet.recordType === "curated-edition",slug === "shokat-bokharaee-epub-2026" && needsShokatHemistichSwap(p))}</div></article>
+   ${window.ReaderToolbar.render({prefs:s, bookmarkKey:key, searchScope:displayPoetName(poet), prevHref:prev?"#/read/"+encodeURIComponent(slug)+"/"+prev.id:"", nextHref:next?"#/read/"+encodeURIComponent(slug)+"/"+next.id:""})}
+   <article id="readerPage" class="reader-page" data-reading-theme="${s.theme}" data-reader-width="${s.width}" data-reader-font="${s.fontFamily}" style="--reader-font-size:${s.font}px;--reader-line-height:${s.line}"><header class="reader-poem-title"><span>۞</span><h2>${esc(p.title||"بی‌عنوان")}</h2>${similarEligible?'<div class="reader-poetry-tools" aria-label="\u0634\u0639\u0631\u0647\u0627\u06cc \u0645\u0634\u0627\u0628\u0647"><button type="button" class="btn-secondary" data-poetry-tool="similar" data-poet-slug="'+esc(slug)+'" data-poem-id="'+p.id+'">\u0634\u0639\u0631\u0647\u0627\u06cc \u0645\u0634\u0627\u0628\u0647</button></div>':""}</header><div class="reader-poem-meta">${p.metre?`<span><small>وزن</small><b>${esc(p.metre)}</b></span>`:""}${!(p.verses||[]).some(v=>v.position==="Paragraph")&&p.rhyme?`<span><small>قافیه</small><b>${esc(p.rhyme)}</b></span>`:""}</div><div id="readerPoetryToolsResults" class="reader-poetry-tools-results" aria-live="polite" hidden></div><div class="reader-print-author">${esc(displayPoetName(poet))}</div><div class="reader-poem-body">${poemBody(p,highlightTerms,poet.recordType === "curated-edition",slug === "shokat-bokharaee-epub-2026" && needsShokatHemistichSwap(p))}</div></article>
    <section id="readerVerseActions" class="reader-personal-actions" hidden aria-label="ابزارهای شخصی بیت انتخاب‌شده"><div><strong id="readerSelectedVerseLabel">یک مصرع را انتخاب کنید</strong><small id="readerPersonalFeedback">یادداشت و برچسب فقط برای صاحب حساب قابل مشاهده است.</small></div><div class="reader-personal-action-buttons"><button type="button" data-personal-action="bookmark">☆ نشان‌گذاری</button><button type="button" data-personal-action="highlight">هایلایت</button><button type="button" data-personal-action="note">یادداشت</button><button type="button" data-personal-action="label">برچسب</button><button type="button" data-personal-action="collection">افزودن به مجموعه</button></div></section>
    <nav class="reader-prev-next" aria-label="پیمایش آثار">${prev?`<a class="reader-neighbor" href="#/read/${slug}/${prev.id}"><small>اثر پیشین</small><strong>${esc(prev.title||prev.fullTitle)}</strong></a>`:'<span class="reader-neighbor is-disabled">ابتدای فهرست</span>'}${next?`<a class="reader-neighbor reader-next" href="#/read/${slug}/${next.id}"><small>اثر بعدی</small><strong>${esc(next.title||next.fullTitle)}</strong></a>`:'<span class="reader-neighbor is-disabled">پایان فهرست</span>'}</nav></div></div>`;
    window.ReaderWorksNavigation?.attach(app,{items:d.poems,categories:poet.categories,currentId:p.id,hrefForItem:item=>"#/read/"+encodeURIComponent(slug)+"/"+item.id});
@@ -485,7 +487,7 @@
     }
     try{
      sessionStorage.setItem("edabiyat-linguistic-transfer-v1",JSON.stringify({
-      version:1,text:selectedText,poet:poet.name,poem:p.title||p.fullTitle||"بی‌عنوان",
+      version:1,text:selectedText,poet:displayPoetName(poet),poem:p.title||p.fullTitle||"بی‌عنوان",
       slug,poemId:Number(p.id),createdAt:Date.now()
      }));
      location.hash="#/research?tool=linguistic";
