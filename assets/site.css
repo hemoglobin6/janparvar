@@ -8604,7 +8604,7 @@ body:has(#linguisticOutput:not([hidden])) .site-footer{display:none}
   line-height:1.75;
 }
 .library-person-card strong{
-  font-size:16px;
+  font-size:18px;
   line-height:1.9;
 }
 #canonicalPersonTitle,
@@ -8654,7 +8654,7 @@ body:has(#linguisticOutput:not([hidden])) .site-footer{display:none}
     font-size:11px;
   }
   .library-person-card strong{
-    font-size:15px;
+    font-size:17px;
   }
   #app .research-result-meta .research-result-poet{
     font-size:11px;

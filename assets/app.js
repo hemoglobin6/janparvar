@@ -664,6 +664,15 @@ function renderCanonicalPerson(library, person) {
   window.scrollTo(0,0);
 }
 
+const libraryPersonDisplayNames = Object.freeze({
+  ferdousi: "فردوسی",
+  moulavi: "مولانا",
+  khayyam: "عمر خیام",
+  osmani: "ابوعلی عثمانی",
+  iranshan: "ایرانشان",
+  eshraghb: "اشراق بیرجندی"
+});
+
 async function renderCanonicalLibrary(personSlug = null) {
   const expectedHash = personSlug
     ? "#/person/" + encodeURIComponent(personSlug)
@@ -685,16 +694,17 @@ async function renderCanonicalLibrary(personSlug = null) {
   const people = [...(library.people || [])].sort((a, b) =>
     String(a.name || "").localeCompare(String(b.name || ""), "fa"));
   const cards = people.map(person => {
+    const displayName = libraryPersonDisplayNames[person.slug] || person.name;
     const search = [
-      person.name, person.nickname, person.fullName, person.slug,
+      person.name, person.nickname, person.fullName, displayName, person.slug,
       ...(person.aliases || [])
     ].filter(Boolean).join(" ");
     const workCount = Number(person.workCount || person.works?.length || 0);
     const poemCount = canonicalPersonPoemCount(person);
     return '<a class="library-person-card" href="#/person/' + encodeURIComponent(person.slug) + '"' +
       ' data-library-person data-search="' + escapeHTML(norm(search)) + '">' +
-      '<strong>' + escapeHTML(person.name) + '</strong>' +
-      (person.nickname && norm(person.nickname) !== norm(person.name)
+      '<strong>' + escapeHTML(displayName) + '</strong>' +
+      (person.nickname && !libraryPersonDisplayNames[person.slug] && norm(person.nickname) !== norm(displayName)
         ? '<small>' + escapeHTML(person.nickname) + '</small>' : '') +
       '<span class="library-person-stats">' + numberFa(workCount) + ' اثر' +
         (poemCount ? ' · ' + numberFa(poemCount) + ' شعر' : '') + '</span>' +
