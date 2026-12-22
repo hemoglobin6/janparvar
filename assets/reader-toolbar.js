@@ -12,7 +12,8 @@
       line: Number(prefs.line) === 2.1 ? 2.1 : 1.85,
       width: prefs.width === "wide" ? "wide" : "normal",
       theme: ["paper", "light", "dark"].includes(prefs.theme) ? prefs.theme : "paper",
-      fontFamily: ["classic", "tahoma", "naskh"].includes(prefs.fontFamily) ? prefs.fontFamily : "naskh"
+      fontFamily: ["classic", "tahoma", "naskh"].includes(prefs.fontFamily) ? prefs.fontFamily : "naskh",
+      justify: Boolean(prefs.justify)
     };
     const key = escapeHtml(bookmarkKey);
     const scope = escapeHtml(searchScope || "مجموعهٔ آثار");
@@ -26,7 +27,8 @@
       '<div class="reader-toolbar-group" id="readerControls"><b aria-label="اندازهٔ قلم">اندازه</b>' +
       '<button data-reader-action="font-down" aria-label="کاهش اندازهٔ قلم" title="کاهش اندازهٔ قلم">−</button>' +
       '<output id="readerFontSize" aria-label="اندازهٔ نمایشی قلم">' + fa(displayFont(settings.font)) + '</output>' +
-      '<button data-reader-action="font-up" aria-label="افزایش اندازهٔ قلم" title="افزایش اندازهٔ قلم">+</button></div>' +
+      '<button data-reader-action="font-up" aria-label="افزایش اندازهٔ قلم" title="افزایش اندازهٔ قلم">+</button>' +
+      '<button type="button" data-reader-action="justify" aria-label="هم‌ترازی ابیات" title="هم‌ترازی ابیات" aria-pressed="' + String(settings.justify) + '">هم‌ترازی ابیات</button></div>' +
       '<div class="reader-toolbar-group reader-toolbar-navigation-group" id="readerToolbarNavigation">' +
       '<span class="reader-toolbar-navigation" role="group" aria-label="پیمایش شعرها">' +
       (prevHref ? '<a class="reader-toolbar-nav-button" href="' + escapeHtml(prevHref) + '" aria-label="شعر قبلی" title="شعر قبلی">‹ قبلی</a>' : '<span class="reader-toolbar-nav-button is-disabled" aria-disabled="true" title="شعر قبلی در این دسته وجود ندارد">‹ قبلی</span>') +

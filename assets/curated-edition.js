@@ -57,7 +57,7 @@
   }
 
   function readerPreferences() {
-    const prefs = {font:25, line:1.85, width:"normal", theme:"paper", fontFamily:"naskh"};
+    const prefs = {font:25, line:1.85, width:"normal", theme:"paper", fontFamily:"naskh", justify:false};
     try {
       const saved = JSON.parse(localStorage.getItem("edabiyat-reading-prefs") || "null");
       if (saved) {
@@ -66,6 +66,7 @@
         prefs.width = saved.width === "wide"? "wide": "normal";
         prefs.theme = ["paper","light","dark"].includes(saved.theme)? saved.theme: "paper";
         prefs.fontFamily = ["classic","tahoma","naskh"].includes(saved.fontFamily) ? saved.fontFamily : "naskh";
+        prefs.justify = saved.justify === true;
       }
     } catch {}
     if (window.matchMedia("(max-width: 600px)").matches) {
@@ -730,6 +731,7 @@
       page.dataset.readingTheme = prefs.theme;
       page.dataset.readerWidth = prefs.width;
       page.dataset.readerFont = prefs.fontFamily;
+      page.dataset.readerJustify = String(Boolean(prefs.justify));
       page.style.setProperty("--reader-font-size", prefs.font + "px");
       page.style.setProperty("--reader-line-height", prefs.line);
       const size = toolbar.querySelector("#readerFontSize");
@@ -738,6 +740,7 @@
         const action = button.dataset.readerAction;
         if (action === "line") button.setAttribute("aria-pressed", String(prefs.line > 2));
         if (action === "width") button.setAttribute("aria-pressed", String(prefs.width === "wide"));
+        if (action === "justify") button.setAttribute("aria-pressed", String(Boolean(prefs.justify)));
       });
       toolbar.querySelectorAll("[data-reader-theme]").forEach(button =>
         button.setAttribute("aria-pressed", String(button.dataset.readerTheme === prefs.theme)));
@@ -755,6 +758,7 @@
         if (action === "font-down") prefs.font = window.matchMedia("(max-width: 600px)").matches ? Math.max(12, prefs.font - 1 / 0.68) : Math.max(12, prefs.font - 2);
         if (action === "line") prefs.line = prefs.line > 2 ? 1.85 : 2.1;
         if (action === "width") prefs.width = prefs.width === "wide" ? "normal" : "wide";
+        if (action === "justify") prefs.justify = !prefs.justify;
       } else if (themeButton) {
         prefs.theme = themeButton.dataset.readerTheme;
       } else if (fontButton) {
@@ -767,7 +771,7 @@
         if (window.matchMedia("(max-width: 600px)").matches) {
           localStorage.setItem("edabiyat-mobile-reading-font", String(prefs.font));
           const shared = JSON.parse(localStorage.getItem("edabiyat-reading-prefs") || "{}");
-          shared.line = prefs.line; shared.width = prefs.width; shared.theme = prefs.theme; shared.fontFamily = prefs.fontFamily;
+          shared.line = prefs.line; shared.width = prefs.width; shared.theme = prefs.theme; shared.fontFamily = prefs.fontFamily; shared.justify = prefs.justify;
           localStorage.setItem("edabiyat-reading-prefs", JSON.stringify(shared));
         } else {
           localStorage.setItem("edabiyat-reading-prefs", JSON.stringify(prefs));
@@ -942,7 +946,7 @@
       prefsMarkup +
       '<article id="curatedReadingPage" class="reader-page curated-reading-page" data-reading-theme="' +
       prefs.theme + '" data-reader-width="' + prefs.width + '" data-reader-font="' + prefs.fontFamily +
-      '" style="--reader-font-size:' + prefs.font + 'px;--reader-line-height:' + prefs.line + '">' +
+      '" data-reader-justify="' + (prefs.justify ? "true" : "false") + '" style="--reader-font-size:' + prefs.font + 'px;--reader-line-height:' + prefs.line + '">' +
       '<header class="reader-poem-title"><span>۞</span><h2>' + esc(categoryName) +
       '</h2><p><span class="poet-name-inline">' + esc(displayPoetName(poet)) + '</span></p></header>' +
       body +
@@ -974,7 +978,7 @@
       renderReaderToolbar(prefs, (poet?.slug || "shokat-bokharaee") + ":poem:" + record.key, poet) +
       '<article id="curatedReadingPage" class="reader-page curated-reading-page" data-reading-theme="' +
       prefs.theme + '" data-reader-width="' + prefs.width + '" data-reader-font="' + prefs.fontFamily +
-      '" style="--reader-font-size:' + prefs.font + 'px;--reader-line-height:' + prefs.line + '">' +
+      '" data-reader-justify="' + (prefs.justify ? "true" : "false") + '" style="--reader-font-size:' + prefs.font + 'px;--reader-line-height:' + prefs.line + '">' +
       '<header class="reader-poem-title"><span>۞</span><h2>' + esc(label) +
       '</h2><p>' + esc(categoryName) + ' · <span class="poet-name-inline">' + esc(displayPoetName(poet)) + '</span></p></header>' +
       poemRhymeMarkup(analyzePoemRecord(record), false) +
@@ -1161,7 +1165,7 @@
       const prefs=readerPreferences();
       const toolbar=renderReaderToolbar(prefs,poet.slug+":poem:"+selected.key);
       const title=selected.title || ("اثر "+fa(selected.ordinal));
-      reading='<section class="profile-section curated-reading-section" id="editionReading"><div class="profile-section-head"><div><h2>خوانش شعر</h2><p>'+esc(activeGroup.title)+' · '+esc(title)+'</p></div><a class="text-action" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'">بازگشت به فهرست این بخش ←</a></div>'+toolbar+'<article id="curatedReadingPage" data-poem-id="'+esc(selected.key)+'" class="reader-page curated-reading-page" data-reading-theme="'+prefs.theme+'" data-reader-width="'+prefs.width+'" data-reader-font="'+prefs.fontFamily+'" style="--reader-font-size:'+prefs.font+'px;--reader-line-height:'+prefs.line+'"><header class="reader-poem-title"><span>۞</span><h2>'+esc(title)+'</h2><p><span class="poet-name-inline">'+esc(displayPoetName(poet))+'</span></p></header><div class="reader-poem-body curated-poetry-body">'+renderPoetryBody(selected.text)+'</div></article><nav class="reader-prev-next" aria-label="پیمایش شعرها">'+(prev?'<a class="reader-neighbor" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'&poem='+encodeURIComponent(prev.key)+'"><small>اثر پیشین</small><strong>'+esc(prev.title||fa(prev.ordinal))+'</strong></a>':'<span class="reader-neighbor is-disabled">ابتدای بخش</span>')+'<a class="reader-neighbor reader-neighbor-list" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'"><small>بازگشت</small><strong>فهرست آثار</strong></a>'+(next?'<a class="reader-neighbor reader-next" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'&poem='+encodeURIComponent(next.key)+'"><small>اثر بعدی</small><strong>'+esc(next.title||fa(next.ordinal))+'</strong></a>':'<span class="reader-neighbor is-disabled">پایان بخش</span>')+'</nav></section>';
+      reading='<section class="profile-section curated-reading-section" id="editionReading"><div class="profile-section-head"><div><h2>خوانش شعر</h2><p>'+esc(activeGroup.title)+' · '+esc(title)+'</p></div><a class="text-action" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'">بازگشت به فهرست این بخش ←</a></div>'+toolbar+'<article id="curatedReadingPage" data-poem-id="'+esc(selected.key)+'" class="reader-page curated-reading-page" data-reading-theme="'+prefs.theme+'" data-reader-width="'+prefs.width+'" data-reader-font="'+prefs.fontFamily+'" data-reader-justify="'+(prefs.justify?'true':'false')+'" style="--reader-font-size:'+prefs.font+'px;--reader-line-height:'+prefs.line+'"><header class="reader-poem-title"><span>۞</span><h2>'+esc(title)+'</h2><p><span class="poet-name-inline">'+esc(displayPoetName(poet))+'</span></p></header><div class="reader-poem-body curated-poetry-body">'+renderPoetryBody(selected.text)+'</div></article><nav class="reader-prev-next" aria-label="پیمایش شعرها">'+(prev?'<a class="reader-neighbor" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'&poem='+encodeURIComponent(prev.key)+'"><small>اثر پیشین</small><strong>'+esc(prev.title||fa(prev.ordinal))+'</strong></a>':'<span class="reader-neighbor is-disabled">ابتدای بخش</span>')+'<a class="reader-neighbor reader-neighbor-list" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'"><small>بازگشت</small><strong>فهرست آثار</strong></a>'+(next?'<a class="reader-neighbor reader-next" href="#/poet/'+encodeURIComponent(poet.slug)+'?work='+encodeURIComponent(activeGroup.id)+'&poem='+encodeURIComponent(next.key)+'"><small>اثر بعدی</small><strong>'+esc(next.title||fa(next.ordinal))+'</strong></a>':'<span class="reader-neighbor is-disabled">پایان بخش</span>')+'</nav></section>';
       document.getElementById("app").innerHTML =
         '<section class="reader-heading curated-reader-heading"><div class="breadcrumbs">' +
         '<a href="#/">خانه</a><span>›</span><a href="#/browse">شاعران</a><span>›</span>' +

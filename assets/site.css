@@ -8685,3 +8685,47 @@ body:has(#linguisticOutput:not([hidden])) .site-footer{display:none}
     display:none!important;
   }
 }
+
+/* Phase 188 — optional justified couplet layout toggle in the reader toolbar. */
+#app .reader-toolbar #readerControls button[data-reader-action="justify"]::before{
+  content:"\2194"!important;
+}
+@media(min-width:601px) and (max-width:850px){
+  #app .reader-toolbar #readerControls button[data-reader-action="font-down"]::before{content:"A\2212"!important}
+  #app .reader-toolbar #readerControls button[data-reader-action="font-up"]::before{content:"A+"!important}
+  #app .reader-toolbar .reader-font-picks button[data-reader-font="classic"]::before{content:"Aa"!important}
+  #app .reader-toolbar .reader-font-picks button[data-reader-font="tahoma"]::before{content:"T"!important}
+  #app .reader-toolbar .reader-font-picks button[data-reader-font="naskh"]::before{content:"\0646"!important}
+  #app .reader-toolbar .reader-theme-picks button[data-reader-theme="paper"]::before{content:"\25A7"!important}
+  #app .reader-toolbar .reader-theme-picks button[data-reader-theme="light"]::before{content:"\2600"!important}
+  #app .reader-toolbar .reader-theme-picks button[data-reader-theme="dark"]::before{content:"\263E"!important}
+}
+@media(max-width:600px){
+  #app .reader-toolbar{
+    position:relative!important;
+  }
+  #app .reader-toolbar>.reader-inline-work-search{
+    width:calc(100% - 25px)!important;
+    justify-self:end!important;
+  }
+  #app .reader-toolbar #readerControls button[data-reader-action="justify"]{
+    position:absolute!important;
+    top:7.5px!important;
+    right:6px!important;
+    z-index:20!important;
+  }
+}
+@media(max-width:340px){
+  #app .reader-toolbar>.reader-inline-work-search{
+    width:calc(100% - 22px)!important;
+  }
+  #app .reader-toolbar #readerControls button[data-reader-action="justify"]{
+    top:8px!important;
+    right:4px!important;
+  }
+}
+#app .reader-page[data-reader-justify="true"] .reader-couplet .reader-half{
+  text-align:justify!important;
+  text-align-last:justify!important;
+  text-justify:inter-word;
+}
