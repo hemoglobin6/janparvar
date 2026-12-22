@@ -8677,3 +8677,11 @@ body:has(#linguisticOutput:not([hidden])) .site-footer{display:none}
     line-height:1.5!important;
   }
 }
+
+/* Phase 187 — remove duplicated arrow glyphs from desktop reader toolbar prev/next buttons. */
+@media(min-width:601px){
+  #app .reader-toolbar .reader-toolbar-navigation .reader-toolbar-nav-button::before{
+    content:none!important;
+    display:none!important;
+  }
+}
